@@ -6,6 +6,7 @@ import { GoalsModule } from './modules/goals/goals.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ContributionsModule } from './modules/contributions/contributions.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { ContributionsModule } from './modules/contributions/contributions.modul
     ContributionsModule,
     FriendsModule,
     GoalsModule,
+    NotificationsModule,
     UsersModule,
   ],
   controllers: [],
