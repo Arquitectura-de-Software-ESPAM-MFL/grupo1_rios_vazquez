@@ -1,4 +1,4 @@
-export type GoalCurrency = 'USD'; 
+export type GoalCurrency = 'USD' | 'COP' | 'MX' | 'EUR';
 export type GoalStatus = 'open' | 'draft' | 'closed' | 'cancelled';
 
 export class Goal {

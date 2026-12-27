@@ -24,7 +24,7 @@ import { ConfigService } from "@nestjs/config";
     ],
     controllers: [AuthController],
     providers: [AuthService, JwtAuthGuard, JwtStrategy],
-    exports: [AuthService, JwtAuthGuard]
+    exports: [AuthService, JwtAuthGuard, JwtModule]
 })
 
 export class AuthModule {}
