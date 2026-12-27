@@ -8,7 +8,11 @@ import {
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UserResponseDto } from './dto/user-response.dto.js';
 import type { User } from './entities/user.entity.js';
-import { UsersRepository } from './repositories/users.repository.js';
+import {
+  type UpdateUserData,
+  UsersRepository,
+} from './repositories/users.repository.js';
+import type { UpdateUserInput } from './schemas/update-user.schema.js';
 
 const UNIQUE_VIOLATION_CODE = '23505';
 
@@ -79,6 +83,49 @@ export class UsersService {
         passwordHash,
       });
       return this.toResponse(user);
+    } catch (error: unknown) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException(
+          'A user with this email or identification number already exists',
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Updates allowed profile fields for an existing user and returns its
+   * public representation without sensitive fields.
+   */
+  async update(id: string, data: UpdateUserInput): Promise<UserResponseDto> {
+    const { password, ...userFields } = data;
+    const updateData: UpdateUserData = {
+      ...userFields,
+    };
+
+    if (userFields.email !== undefined) {
+      updateData.email = this.normalizeEmail(userFields.email);
+    }
+
+    if (password !== undefined) {
+      if (password.trim().length === 0) {
+        throw new BadRequestException('Password cannot be empty');
+      }
+      updateData.passwordHash = this.hashPassword(password);
+    }
+
+    if (Object.keys(updateData).length === 0) {
+      throw new BadRequestException(
+        'At least one field must be provided for update',
+      );
+    }
+
+    try {
+      const updated = await this.usersRepository.update(id, updateData);
+      if (!updated) {
+        throw new NotFoundException('User not found');
+      }
+      return this.toResponse(updated);
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
         throw new ConflictException(
