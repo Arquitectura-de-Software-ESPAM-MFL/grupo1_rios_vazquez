@@ -9,7 +9,7 @@ export class CreateUserDto {
   identificationNumber: string | null;
   email: string;
   phone: string | null;
-  password: string;
+  password?: string;
   photoUrl: string | null;
   role: UserRole;
   authProvider: AuthProvider;

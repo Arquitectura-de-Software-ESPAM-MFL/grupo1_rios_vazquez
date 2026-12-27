@@ -1,6 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import type { CreateUserDto } from '../dto/create-user.dto.js';
 import type { AuthProvider, User, UserRole } from '../entities/user.entity.js';
+
+/**
+ * Persistence payload for creating a user row after password hashing.
+ */
+export type CreateUserData = Omit<CreateUserDto, 'password'> & {
+  passwordHash: string | null;
+};
 
 interface UserRow {
   id: string;
@@ -19,18 +27,95 @@ interface UserRow {
   updated_at: Date;
 }
 
+const USER_COLUMNS = `
+  "id",
+  "first_name",
+  "last_name",
+  "identification_number",
+  "email",
+  "phone",
+  "password_hash",
+  "photo_url",
+  "role",
+  "auth_provider",
+  "email_verified",
+  "is_blocked",
+  "created_at",
+  "updated_at"
+`;
+
+/**
+ * Data access layer for the `users` table in PostgreSQL.
+ */
 @Injectable()
 export class UsersRepository {
   constructor(private readonly dataSource: DataSource) {}
 
   async findByEmail(email: string): Promise<User | null> {
     const rows = await this.dataSource.query<UserRow[]>(
-      `SELECT * FROM "users" WHERE "email" = $1 LIMIT 1;`,
+      `SELECT ${USER_COLUMNS} FROM "users" WHERE "email" = $1 LIMIT 1;`,
       [email],
     );
     const row = rows[0];
-    if (!row) return null;
+    return row ? this.mapRow(row) : null;
+  }
 
+  async findById(id: string): Promise<User | null> {
+    const rows = await this.dataSource.query<UserRow[]>(
+      `SELECT ${USER_COLUMNS} FROM "users" WHERE "id" = $1 LIMIT 1;`,
+      [id],
+    );
+    const row = rows[0];
+    return row ? this.mapRow(row) : null;
+  }
+
+  async create(data: CreateUserData): Promise<User> {
+    const result = await this.dataSource.query<unknown>(
+      `
+      INSERT INTO "users" (
+        "first_name",
+        "last_name",
+        "identification_number",
+        "email",
+        "phone",
+        "password_hash",
+        "photo_url",
+        "role",
+        "auth_provider"
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      RETURNING ${USER_COLUMNS};
+      `,
+      [
+        data.firstName,
+        data.lastName,
+        data.identificationNumber ?? null,
+        data.email,
+        data.phone ?? null,
+        data.passwordHash ?? null,
+        data.photoUrl ?? null,
+        data.role,
+        data.authProvider,
+      ],
+    );
+
+    const row = this.extractFirstRow(result);
+    if (!row) {
+      throw new Error('Failed to create user');
+    }
+    return this.mapRow(row);
+  }
+
+  private extractFirstRow(result: unknown): UserRow | null {
+    if (!Array.isArray(result) || result.length === 0) return null;
+    const first: unknown = result[0];
+    if (Array.isArray(first)) {
+      return (first[0] as UserRow | undefined) ?? null;
+    }
+    return first as UserRow;
+  }
+
+  private mapRow(row: UserRow): User {
     return {
       id: row.id,
       firstName: row.first_name,
