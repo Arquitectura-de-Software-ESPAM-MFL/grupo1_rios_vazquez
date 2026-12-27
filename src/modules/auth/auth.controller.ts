@@ -14,6 +14,10 @@ import {
   JwtAuthGuard,
 } from './guards/jwt-auth.guard.js';
 import { type LoginInput, loginSchema } from './schemas/login.schema.js';
+import {
+  type RegisterInput,
+  registerSchema,
+} from './schemas/register.schema.js';
 
 /**
  * HTTP endpoints for authentication.
@@ -26,6 +30,11 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   login(@Body({ schema: loginSchema }) body: LoginInput) {
     return this.authService.login(body);
+  }
+
+  @Post('register')
+  register(@Body({ schema: registerSchema }) body: RegisterInput) {
+    return this.authService.register(body);
   }
 
   @UseGuards(JwtAuthGuard)
