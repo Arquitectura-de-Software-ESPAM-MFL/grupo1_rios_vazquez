@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import type { CreateUserDto } from '../dto/create-user.dto.js';
+import type { UpdateUserDto } from '../dto/update-user.dto.js';
 import type { AuthProvider, User, UserRole } from '../entities/user.entity.js';
 
 /**
@@ -8,6 +9,16 @@ import type { AuthProvider, User, UserRole } from '../entities/user.entity.js';
  */
 export type CreateUserData = Omit<CreateUserDto, 'password'> & {
   passwordHash: string | null;
+};
+
+/**
+ * Persistence payload for updating allowed user fields after password hashing.
+ */
+export type UpdateUserData = Omit<
+  UpdateUserDto,
+  'password' | 'role' | 'authProvider' | 'emailVerified' | 'isBlocked'
+> & {
+  passwordHash?: string | null;
 };
 
 interface UserRow {
@@ -104,6 +115,49 @@ export class UsersRepository {
       throw new Error('Failed to create user');
     }
     return this.mapRow(row);
+  }
+
+  async update(id: string, data: UpdateUserData): Promise<User | null> {
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    let index = 1;
+
+    const columnMap: Array<[keyof UpdateUserData, string]> = [
+      ['firstName', 'first_name'],
+      ['lastName', 'last_name'],
+      ['identificationNumber', 'identification_number'],
+      ['email', 'email'],
+      ['phone', 'phone'],
+      ['passwordHash', 'password_hash'],
+      ['photoUrl', 'photo_url'],
+    ];
+
+    for (const [key, column] of columnMap) {
+      if (data[key] !== undefined) {
+        fields.push(`"${column}" = $${index++}`);
+        values.push(data[key]);
+      }
+    }
+
+    if (fields.length === 0) {
+      return this.findById(id);
+    }
+
+    fields.push(`"updated_at" = now()`);
+    values.push(id);
+
+    const result = await this.dataSource.query<unknown>(
+      `
+      UPDATE "users"
+      SET ${fields.join(', ')}
+      WHERE "id" = $${index}
+      RETURNING ${USER_COLUMNS};
+      `,
+      values,
+    );
+
+    const row = this.extractFirstRow(result);
+    return row ? this.mapRow(row) : null;
   }
 
   private extractFirstRow(result: unknown): UserRow | null {
