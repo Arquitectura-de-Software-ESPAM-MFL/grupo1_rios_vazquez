@@ -26,7 +26,7 @@ export class GoalsRepository {
   constructor(private readonly dataSource: DataSource) {}
 
   async create(userId: string, input: CreateGoalInput): Promise<Goal> {
-    const rows = await this.dataSource.query<GoalRow[]>(
+    const result = await this.dataSource.query<unknown>(
       `
       INSERT INTO "goals" (
         "user_id",
@@ -53,7 +53,11 @@ export class GoalsRepository {
       ],
     );
 
-    return this.mapRow(rows[0]);
+    const row = this.extractFirstRow(result);
+    if (!row) {
+      throw new Error('Failed to create goal');
+    }
+    return this.mapRow(row);
   }
 
   async findAllByUserId(userId: string): Promise<Goal[]> {
@@ -99,7 +103,7 @@ export class GoalsRepository {
     fields.push(`"updated_at" = now()`);
     values.push(id);
 
-    const rows = await this.dataSource.query<GoalRow[]>(
+    const result = await this.dataSource.query<unknown>(
       `
       UPDATE "goals"
       SET ${fields.join(', ')}
@@ -109,12 +113,12 @@ export class GoalsRepository {
       values,
     );
 
-    const row = rows[0];
+    const row = this.extractFirstRow(result);
     return row ? this.mapRow(row) : null;
   }
 
   async updateStatus(id: string, status: GoalStatus): Promise<Goal | null> {
-    const rows = await this.dataSource.query<GoalRow[]>(
+    const result = await this.dataSource.query<unknown>(
       `
       UPDATE "goals"
       SET "status" = $1, "updated_at" = now()
@@ -124,8 +128,17 @@ export class GoalsRepository {
       [status, id],
     );
 
-    const row = rows[0];
+    const row = this.extractFirstRow(result);
     return row ? this.mapRow(row) : null;
+  }
+
+  private extractFirstRow(result: unknown): GoalRow | null {
+    if (!Array.isArray(result) || result.length === 0) return null;
+    const first: unknown = result[0];
+    if (Array.isArray(first)) {
+      return (first[0] as GoalRow | undefined) ?? null;
+    }
+    return first as GoalRow;
   }
 
   private mapRow(row: GoalRow): Goal {
