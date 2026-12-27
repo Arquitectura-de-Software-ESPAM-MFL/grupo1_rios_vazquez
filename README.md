@@ -16,14 +16,18 @@ Backend de la aplicación **LaVaca** desarrollado con **NestJS** y **PostgreSQL*
 
 ## Módulos trabajados
 
-| Módulo | Responsabilidad | Estado |
-|---|---|---|
-| `auth` | Inicio de sesión (`POST /api/auth/login`), perfil autenticado (`GET /api/auth/me`), JWT y `JwtAuthGuard` | Implementado (registro pendiente) |
-| `users` | Estructura base, entidad, DTOs y consulta por correo (`findByEmail`) para autenticación | En progreso (CRUD pendiente) |
-| `goals` | Gestión de vacas/metas (`POST/GET/PATCH /api/goals`, `PATCH /api/goals/:id/close`) | Implementado |
-| `friends` | Solicitudes de amistad, aceptar/rechazar y listar amigos (`GET/POST/PATCH /api/friends`) | Implementado |
-| `contributions` | Registro, listado con progreso de meta y aprobación/rechazo de aportes (`POST/GET/PATCH /api/contributions`) | Implementado |
-| `database` | Conexión a PostgreSQL, 4 migraciones (`users`, `goals`, `friendships`, `contributions`) y script `seed` | Implementado |
+| Módulo | Responsabilidad | Responsable | Estado |
+|---|---|---|---|
+| `database` | Conexión a PostgreSQL, 4 migraciones (`users`, `goals`, `friendships`, `contributions`) y script `seed` | **Geovanny Ríos** | Implementado |
+| `auth` | Inicio de sesión (`POST /api/auth/login`), perfil (`GET /api/auth/me`), JWT y `JwtAuthGuard` | **Geovanny Ríos** | Implementado |
+| `auth` (registro) | Registro de nuevos usuarios (`POST /api/auth/register`) | **Alex Vázquez** | Asignado (`#24`) |
+| `goals` | Gestión de vacas/metas (`POST/GET/PATCH /api/goals`, `PATCH /api/goals/:id/close`) | **Geovanny Ríos** | Implementado |
+| `friends` | Solicitudes de amistad, aceptar/rechazar y listar amigos (`GET/POST/PATCH /api/friends`) | **Geovanny Ríos** | Implementado |
+| `contributions` | Registro, listado con progreso de meta y aprobación/rechazo de aportes (`POST/GET/PATCH /api/contributions`) | **Geovanny Ríos** | Implementado |
+| `users` | Estructura base, repositorio, servicios y endpoints CRUD | **Alex Vázquez** | Estructura base / En progreso (`#10`, `#13`) |
+| `notifications` | Migración, envío, listado y lectura de notificaciones | **Alex Vázquez** | Asignado (`#25`) |
+| `admin` | Bloqueo de usuarios y métricas generales por módulo | **Alex Vázquez** | Asignado (`#26`) |
+| `reports` | Reportes de metas del mes y usuario que más aporta | **Alex Vázquez** | Asignado (`#27`) |
 
 ## Configuración y ejecución
 
