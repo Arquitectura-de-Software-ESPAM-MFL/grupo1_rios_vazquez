@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { DatabaseModule } from './database/database.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { FriendsModule } from './modules/friends/friends.module.js';
 import { GoalsModule } from './modules/goals/goals.module.js';
 import { UsersModule } from './modules/users/users.module.js';
@@ -14,6 +15,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
       isGlobal: true,
     }),
     DatabaseModule,
+    AdminModule,
     AuthModule,
     ContributionsModule,
     FriendsModule,
