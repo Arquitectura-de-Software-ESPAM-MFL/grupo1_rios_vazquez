@@ -8,6 +8,7 @@ import { UsersModule } from './modules/users/users.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ContributionsModule } from './modules/contributions/contributions.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { ReportsModule } from './modules/reports/reports.module.js';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     FriendsModule,
     GoalsModule,
     NotificationsModule,
+    ReportsModule,
     UsersModule,
   ],
   controllers: [],
