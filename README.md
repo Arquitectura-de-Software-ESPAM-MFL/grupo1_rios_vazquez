@@ -18,11 +18,12 @@ Backend de la aplicación **LaVaca** desarrollado con **NestJS** y **PostgreSQL*
 
 | Módulo | Responsabilidad | Estado |
 |---|---|---|
-| `auth` | Inicio de sesión (`POST /auth/login`), perfil autenticado (`GET /auth/me`), JWT y `JwtAuthGuard` | Implementado |
+| `auth` | Inicio de sesión (`POST /api/auth/login`), perfil autenticado (`GET /api/auth/me`), JWT y `JwtAuthGuard` | Implementado (registro pendiente) |
 | `users` | Estructura base, entidad, DTOs y consulta por correo (`findByEmail`) para autenticación | En progreso (CRUD pendiente) |
-| `goals` | Estructura base del módulo de vacas/metas (`controller`, `service`, `repository`, `entity`, DTOs) | Estructura base |
-| `friends` | Estructura base del módulo de amigos y solicitudes (`controller`, `service`, `repository`, `entity`, DTOs) | Estructura base |
-| `database` | Conexión a PostgreSQL, migración inicial de `users` y script `seed` | Implementado |
+| `goals` | Gestión de vacas/metas (`POST/GET/PATCH /api/goals`, `PATCH /api/goals/:id/close`) | Implementado |
+| `friends` | Solicitudes de amistad, aceptar/rechazar y listar amigos (`GET/POST/PATCH /api/friends`) | Implementado |
+| `contributions` | Registro, listado con progreso de meta y aprobación/rechazo de aportes (`POST/GET/PATCH /api/contributions`) | Implementado |
+| `database` | Conexión a PostgreSQL, 4 migraciones (`users`, `goals`, `friendships`, `contributions`) y script `seed` | Implementado |
 
 ## Configuración y ejecución
 
