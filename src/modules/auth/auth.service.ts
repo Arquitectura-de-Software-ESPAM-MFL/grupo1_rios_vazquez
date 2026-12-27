@@ -1,5 +1,6 @@
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 import {
+  ConflictException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -10,6 +11,7 @@ import type { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import type { AuthResponseDto } from './dto/auth-response.dto.js';
 import type { LoginInput } from './schemas/login.schema.js';
+import type { RegisterInput } from './schemas/register.schema.js';
 
 @Injectable()
 export class AuthService {
@@ -27,14 +29,47 @@ export class AuthService {
       throw new ForbiddenException('User account is blocked');
     }
 
-    const accessToken = await this.jwtService.signAsync({
+    const accessToken = await this.signAccessToken(user);
+    return { accessToken, user: this.toUserResponse(user) };
+  }
+
+  /**
+   * Registers a new local user account with role `user`.
+   * Delegates password hashing (`scryptSync` in `salt:hashHex` format),
+   * email normalization, and persistence to `UsersService.create()`
+   * to avoid double-hashing and duplicating user creation logic.
+   */
+  async register(input: RegisterInput): Promise<AuthResponseDto> {
+    const existing = await this.usersService.findByEmail(input.email);
+    if (existing) {
+      throw new ConflictException('A user with this email already exists');
+    }
+
+    const user = await this.usersService.create({
+      firstName: input.firstName,
+      lastName: input.lastName,
+      identificationNumber: input.identificationNumber,
+      email: input.email,
+      phone: input.phone ?? null,
+      password: input.password,
+      photoUrl: null,
+      role: 'user',
+      authProvider: 'local',
+    });
+
+    const accessToken = await this.signAccessToken(user);
+    return { accessToken, user };
+  }
+
+  private signAccessToken(
+    user: Pick<User, 'id' | 'firstName' | 'email' | 'role'>,
+  ): Promise<string> {
+    return this.jwtService.signAsync({
       sub: user.id,
       user: user.firstName,
       email: user.email,
       role: user.role,
     });
-
-    return { accessToken, user: this.toUserResponse(user) };
   }
 
   private verifyPassword(plainPassword: string, storedHash: string): boolean {
