@@ -33,6 +33,10 @@ interface UserRow {
   role: UserRole;
   auth_provider: AuthProvider;
   email_verified: boolean;
+  email_verification_token_hash: string | null;
+  email_verification_token_expires_at: Date | null;
+  password_reset_token_hash: string | null;
+  password_reset_token_expires_at: Date | null;
   is_blocked: boolean;
   created_at: Date;
   updated_at: Date;
@@ -50,6 +54,10 @@ const USER_COLUMNS = `
   "role",
   "auth_provider",
   "email_verified",
+  "email_verification_token_hash",
+  "email_verification_token_expires_at",
+  "password_reset_token_hash",
+  "password_reset_token_expires_at",
   "is_blocked",
   "created_at",
   "updated_at"
@@ -160,6 +168,101 @@ export class UsersRepository {
     return row ? this.mapRow(row) : null;
   }
 
+  async setEmailVerificationToken(
+    id: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.dataSource.query(
+      `
+      UPDATE "users"
+      SET "email_verification_token_hash" = $1,
+          "email_verification_token_expires_at" = $2,
+          "updated_at" = now()
+      WHERE "id" = $3;
+      `,
+      [tokenHash, expiresAt, id],
+    );
+  }
+
+  async findByValidEmailVerificationTokenHash(
+    tokenHash: string,
+  ): Promise<User | null> {
+    const rows = await this.dataSource.query<UserRow[]>(
+      `
+      SELECT ${USER_COLUMNS}
+      FROM "users"
+      WHERE "email_verification_token_hash" = $1
+        AND "email_verification_token_expires_at" > now()
+      LIMIT 1;
+      `,
+      [tokenHash],
+    );
+    const row = rows[0];
+    return row ? this.mapRow(row) : null;
+  }
+
+  async markEmailVerified(id: string): Promise<void> {
+    await this.dataSource.query(
+      `
+      UPDATE "users"
+      SET "email_verified" = true,
+          "email_verification_token_hash" = NULL,
+          "email_verification_token_expires_at" = NULL,
+          "updated_at" = now()
+      WHERE "id" = $1;
+      `,
+      [id],
+    );
+  }
+
+  async setPasswordResetToken(
+    id: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.dataSource.query(
+      `
+      UPDATE "users"
+      SET "password_reset_token_hash" = $1,
+          "password_reset_token_expires_at" = $2,
+          "updated_at" = now()
+      WHERE "id" = $3;
+      `,
+      [tokenHash, expiresAt, id],
+    );
+  }
+
+  async findByValidPasswordResetTokenHash(
+    tokenHash: string,
+  ): Promise<User | null> {
+    const rows = await this.dataSource.query<UserRow[]>(
+      `
+      SELECT ${USER_COLUMNS}
+      FROM "users"
+      WHERE "password_reset_token_hash" = $1
+        AND "password_reset_token_expires_at" > now()
+      LIMIT 1;
+      `,
+      [tokenHash],
+    );
+    const row = rows[0];
+    return row ? this.mapRow(row) : null;
+  }
+
+  async clearPasswordResetToken(id: string): Promise<void> {
+    await this.dataSource.query(
+      `
+      UPDATE "users"
+      SET "password_reset_token_hash" = NULL,
+          "password_reset_token_expires_at" = NULL,
+          "updated_at" = now()
+      WHERE "id" = $1;
+      `,
+      [id],
+    );
+  }
+
   private extractFirstRow(result: unknown): UserRow | null {
     if (!Array.isArray(result) || result.length === 0) return null;
     const first: unknown = result[0];
@@ -182,6 +285,10 @@ export class UsersRepository {
       role: row.role,
       authProvider: row.auth_provider,
       emailVerified: row.email_verified,
+      emailVerificationTokenHash: row.email_verification_token_hash,
+      emailVerificationTokenExpiresAt: row.email_verification_token_expires_at,
+      passwordResetTokenHash: row.password_reset_token_hash,
+      passwordResetTokenExpiresAt: row.password_reset_token_expires_at,
       isBlocked: row.is_blocked,
       createdAt: row.created_at,
       updatedAt: row.updated_at,

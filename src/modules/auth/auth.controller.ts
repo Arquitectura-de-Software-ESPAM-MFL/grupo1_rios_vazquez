@@ -23,9 +23,17 @@ import {
   registerSchema,
 } from './schemas/register.schema.js';
 import {
+  type ResendVerificationInput,
+  resendVerificationSchema,
+} from './schemas/resend-verification.schema.js';
+import {
   type ResetPasswordInput,
   resetPasswordSchema,
 } from './schemas/reset-password.schema.js';
+import {
+  type VerifyEmailInput,
+  verifyEmailSchema,
+} from './schemas/verify-email.schema.js';
 
 /**
  * HTTP endpoints for authentication.
@@ -43,6 +51,20 @@ export class AuthController {
   @Post('register')
   register(@Body({ schema: registerSchema }) body: RegisterInput) {
     return this.authService.register(body);
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  verifyEmail(@Body({ schema: verifyEmailSchema }) body: VerifyEmailInput) {
+    return this.authService.verifyEmail(body);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  resendVerification(
+    @Body({ schema: resendVerificationSchema }) body: ResendVerificationInput,
+  ) {
+    return this.authService.resendVerificationEmail(body);
   }
 
   @Post('forgot-password')

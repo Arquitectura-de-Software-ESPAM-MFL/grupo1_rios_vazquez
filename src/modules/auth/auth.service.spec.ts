@@ -6,8 +6,10 @@ import {
   InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import type { JwtService } from '@nestjs/jwt';
 import { vi } from 'vitest';
+import type { MailService } from '../../common/mail/mail.service.js';
 import type { User } from '../users/entities/user.entity.js';
 import type {
   CreateUserData,
@@ -15,7 +17,6 @@ import type {
 } from '../users/repositories/users.repository.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
-import type { PasswordResetRepository } from './repositories/password-reset.repository.js';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -39,31 +40,43 @@ describe('AuthService', () => {
     findByEmail: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    setEmailVerificationToken: vi.fn(),
+    findByValidEmailVerificationTokenHash: vi.fn(),
+    markEmailVerified: vi.fn(),
+    setPasswordResetToken: vi.fn(),
+    findByValidPasswordResetTokenHash: vi.fn(),
+    clearPasswordResetToken: vi.fn(),
   };
 
   const mockJwtService = {
     signAsync: vi.fn(),
   };
 
-  const mockPasswordResetRepository = {
-    createToken: vi.fn(),
-    findValidByHash: vi.fn(),
-    markUsed: vi.fn(),
+  const mockConfigService = {
+    get: vi.fn((_key: string, fallback?: string) => fallback ?? 'http://localhost:5173'),
+  };
+
+  const mockMailService = {
+    sendEmailConfirmationEmail: vi.fn(),
+    sendForgotPasswordEmail: vi.fn(),
   };
 
   let authService: AuthService;
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockMailService.sendEmailConfirmationEmail.mockResolvedValue(undefined);
+    mockMailService.sendForgotPasswordEmail.mockResolvedValue(undefined);
     authService = new AuthService(
       mockUsersService as unknown as UsersService,
       mockJwtService as unknown as JwtService,
-      mockPasswordResetRepository as unknown as PasswordResetRepository,
+      mockConfigService as unknown as ConfigService,
+      mockMailService as unknown as MailService,
     );
   });
 
   describe('register', () => {
-    it('should register a new user with role user, sign JWT, and omit sensitive fields', async () => {
+    it('should register a new user, store verification token hash, send confirmation email, and sign JWT', async () => {
       const publicUser = {
         id: USER_ID,
         firstName: 'Ana',
@@ -85,9 +98,7 @@ describe('AuthService', () => {
 
       const result = await authService.register(sampleRegisterInput);
 
-      expect(mockUsersService.findByEmail).toHaveBeenCalledWith(
-        'ana@correo.com',
-      );
+      expect(mockUsersService.findByEmail).toHaveBeenCalledWith('ana@correo.com');
       expect(mockUsersService.create).toHaveBeenCalledWith({
         firstName: 'Ana',
         lastName: 'Ríos',
@@ -99,6 +110,12 @@ describe('AuthService', () => {
         role: 'user',
         authProvider: 'local',
       });
+      expect(mockUsersService.setEmailVerificationToken).toHaveBeenCalledTimes(1);
+      expect(mockMailService.sendEmailConfirmationEmail).toHaveBeenCalledWith(
+        'ana@correo.com',
+        'Ana',
+        expect.stringContaining('http://localhost:5173/confirm-email?token='),
+      );
       expect(mockJwtService.signAsync).toHaveBeenCalledWith({
         sub: USER_ID,
         user: 'Ana',
@@ -154,7 +171,7 @@ describe('AuthService', () => {
       expect(mockJwtService.signAsync).not.toHaveBeenCalled();
     });
 
-    it('should propagate errors from UsersService.create (e.g. race condition 409 or unexpected error)', async () => {
+    it('should propagate errors from UsersService.create', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
       mockUsersService.create.mockRejectedValueOnce(
         new ConflictException(
@@ -179,9 +196,7 @@ describe('AuthService', () => {
     it('should store scryptSync salt:hashHex via real UsersService compatible with login', async () => {
       let persistedUser: User | null = null;
       const fakeRepository = {
-        findByEmail: vi.fn().mockImplementation(() =>
-          Promise.resolve(persistedUser),
-        ),
+        findByEmail: vi.fn().mockImplementation(() => Promise.resolve(persistedUser)),
         create: vi.fn().mockImplementation((data: CreateUserData) => {
           persistedUser = {
             id: USER_ID,
@@ -201,6 +216,7 @@ describe('AuthService', () => {
           };
           return Promise.resolve(persistedUser);
         }),
+        setEmailVerificationToken: vi.fn().mockResolvedValue(undefined),
       };
 
       const realUsersService = new UsersService(
@@ -209,12 +225,12 @@ describe('AuthService', () => {
       const integratedAuthService = new AuthService(
         realUsersService,
         mockJwtService as unknown as JwtService,
-        mockPasswordResetRepository as unknown as PasswordResetRepository,
+        mockConfigService as unknown as ConfigService,
+        mockMailService as unknown as MailService,
       );
       mockJwtService.signAsync.mockResolvedValue('integration-jwt');
 
-      const registered =
-        await integratedAuthService.register(sampleRegisterInput);
+      const registered = await integratedAuthService.register(sampleRegisterInput);
 
       expect(registered.accessToken).toBe('integration-jwt');
       expect(registered.user.role).toBe('user');
@@ -298,6 +314,54 @@ describe('AuthService', () => {
     });
   });
 
+  describe('email verification', () => {
+    it('throws BadRequestException when verification token is invalid or expired', async () => {
+      mockUsersService.findByValidEmailVerificationTokenHash.mockResolvedValue(null);
+
+      await expect(
+        authService.verifyEmail({ token: 'a'.repeat(32) }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('marks user email as verified when token is valid', async () => {
+      mockUsersService.findByValidEmailVerificationTokenHash.mockResolvedValue({
+        id: USER_ID,
+      });
+      mockUsersService.markEmailVerified.mockResolvedValue(undefined);
+
+      const res = await authService.verifyEmail({ token: 'c'.repeat(32) });
+
+      expect(res.message).toBe('Email verified successfully');
+      expect(mockUsersService.markEmailVerified).toHaveBeenCalledWith(USER_ID);
+    });
+
+    it('resends verification email only for existing unverified unblocked users', async () => {
+      mockUsersService.findByEmail.mockResolvedValueOnce({
+        id: USER_ID,
+        email: 'ana@correo.com',
+        firstName: 'Ana',
+        emailVerified: true,
+        isBlocked: false,
+      });
+      await authService.resendVerificationEmail({ email: 'ana@correo.com' });
+      expect(mockMailService.sendEmailConfirmationEmail).not.toHaveBeenCalled();
+
+      mockUsersService.findByEmail.mockResolvedValueOnce({
+        id: USER_ID,
+        email: 'ana@correo.com',
+        firstName: 'Ana',
+        emailVerified: false,
+        isBlocked: false,
+      });
+      const res = await authService.resendVerificationEmail({
+        email: 'ana@correo.com',
+      });
+      expect(res.message).toContain('If an unverified account exists');
+      expect(mockUsersService.setEmailVerificationToken).toHaveBeenCalledTimes(1);
+      expect(mockMailService.sendEmailConfirmationEmail).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('password reset', () => {
     it('returns generic message without creating a token when email does not exist', async () => {
       mockUsersService.findByEmail.mockResolvedValue(null);
@@ -305,30 +369,37 @@ describe('AuthService', () => {
       const res = await authService.forgotPassword({ email: 'ghost@correo.com' });
 
       expect(res.message).toContain('If an account exists');
-      expect(mockPasswordResetRepository.createToken).not.toHaveBeenCalled();
+      expect(mockUsersService.setPasswordResetToken).not.toHaveBeenCalled();
+      expect(mockMailService.sendForgotPasswordEmail).not.toHaveBeenCalled();
     });
 
-    it('creates a hashed reset token when user exists and is not blocked', async () => {
+    it('stores hashed reset token on users and sends forgot-password email via MailService', async () => {
       mockUsersService.findByEmail.mockResolvedValue({
         id: USER_ID,
+        firstName: 'Ana',
         email: 'ana@correo.com',
         isBlocked: false,
       });
-      mockPasswordResetRepository.createToken.mockResolvedValue({ id: 'tok-1' });
+      mockUsersService.setPasswordResetToken.mockResolvedValue(undefined);
 
       const res = await authService.forgotPassword({ email: 'ana@correo.com' });
 
       expect(res.message).toContain('If an account exists');
-      expect(mockPasswordResetRepository.createToken).toHaveBeenCalledTimes(1);
-      const [userId, hash, expiresAt] = mockPasswordResetRepository.createToken
+      expect(mockUsersService.setPasswordResetToken).toHaveBeenCalledTimes(1);
+      const [userId, hash, expiresAt] = mockUsersService.setPasswordResetToken
         .mock.calls[0] as [string, string, Date];
       expect(userId).toBe(USER_ID);
       expect(hash).toHaveLength(64);
       expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
+      expect(mockMailService.sendForgotPasswordEmail).toHaveBeenCalledWith(
+        'ana@correo.com',
+        'Ana',
+        expect.stringContaining('http://localhost:5173/reset-password?token='),
+      );
     });
 
     it('throws BadRequestException when reset token is invalid or expired', async () => {
-      mockPasswordResetRepository.findValidByHash.mockResolvedValue(null);
+      mockUsersService.findByValidPasswordResetTokenHash.mockResolvedValue(null);
 
       await expect(
         authService.resetPassword({
@@ -338,13 +409,12 @@ describe('AuthService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('updates password and marks reset token as used when valid', async () => {
-      mockPasswordResetRepository.findValidByHash.mockResolvedValue({
-        id: 'tok-1',
-        userId: USER_ID,
+    it('updates password and clears reset token columns when valid', async () => {
+      mockUsersService.findByValidPasswordResetTokenHash.mockResolvedValue({
+        id: USER_ID,
       });
       mockUsersService.update.mockResolvedValue({ id: USER_ID });
-      mockPasswordResetRepository.markUsed.mockResolvedValue(undefined);
+      mockUsersService.clearPasswordResetToken.mockResolvedValue(undefined);
 
       const res = await authService.resetPassword({
         token: 'b'.repeat(32),
@@ -355,7 +425,7 @@ describe('AuthService', () => {
       expect(mockUsersService.update).toHaveBeenCalledWith(USER_ID, {
         password: 'NewStrongPassword123',
       });
-      expect(mockPasswordResetRepository.markUsed).toHaveBeenCalledWith('tok-1');
+      expect(mockUsersService.clearPasswordResetToken).toHaveBeenCalledWith(USER_ID);
     });
   });
 });

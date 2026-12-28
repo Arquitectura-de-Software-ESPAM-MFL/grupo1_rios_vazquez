@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { MailModule } from './common/mail/mail.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { FriendsModule } from './modules/friends/friends.module.js';
@@ -16,6 +17,7 @@ import { ReportsModule } from './modules/reports/reports.module.js';
       isGlobal: true,
     }),
     DatabaseModule,
+    MailModule,
     AdminModule,
     AuthModule,
     ContributionsModule,

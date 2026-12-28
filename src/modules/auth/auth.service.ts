@@ -9,32 +9,36 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { MailService } from '../../common/mail/mail.service.js';
 import type { UserResponseDto } from '../users/dto/user-response.dto.js';
 import type { User } from '../users/entities/user.entity.js';
 import { UsersService } from '../users/users.service.js';
 import type { AuthResponseDto } from './dto/auth-response.dto.js';
-import { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import type { ForgotPasswordInput } from './schemas/forgot-password.schema.js';
 import type { LoginInput } from './schemas/login.schema.js';
 import type { RegisterInput } from './schemas/register.schema.js';
+import type { ResendVerificationInput } from './schemas/resend-verification.schema.js';
 import type { ResetPasswordInput } from './schemas/reset-password.schema.js';
+import type { VerifyEmailInput } from './schemas/verify-email.schema.js';
 
+const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 const GENERIC_RESET_MESSAGE =
-  'If an account exists for this email, a password reset link has been generated.';
+  'If an account exists for this email, a password reset link has been sent.';
+const GENERIC_VERIFICATION_MESSAGE =
+  'If an unverified account exists for this email, a confirmation link has been sent.';
 
 @Injectable()
 export class AuthService {
-  private readonly logger = new Logger(AuthService.name);
-
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly passwordResetRepository: PasswordResetRepository,
+    private readonly configService: ConfigService,
+    private readonly mailService: MailService,
   ) {}
 
   async login(input: LoginInput): Promise<AuthResponseDto> {
@@ -51,10 +55,8 @@ export class AuthService {
   }
 
   /**
-   * Registers a new local user account with role `user`.
-   * Delegates password hashing (`scryptSync` in `salt:hashHex` format),
-   * email normalization, and persistence to `UsersService.create()`
-   * to avoid double-hashing and duplicating user creation logic.
+   * Registers a new local user account with role `user`, stores an email
+   * verification token hash on the user record, and sends the confirmation email.
    */
   async register(input: RegisterInput): Promise<AuthResponseDto> {
     const existing = await this.usersService.findByEmail(input.email);
@@ -74,12 +76,45 @@ export class AuthService {
       authProvider: 'local',
     });
 
+    await this.issueAndSendEmailVerification(user.id, user.email, user.firstName);
+
     const accessToken = await this.signAccessToken(user);
     return { accessToken, user };
   }
 
   /**
-   * Generates a single-use password reset token without leaking whether the email exists.
+   * Verifies a user's email address using a single-use confirmation token.
+   */
+  async verifyEmail(input: VerifyEmailInput): Promise<{ message: string }> {
+    const tokenHash = this.hashToken(input.token);
+    const user =
+      await this.usersService.findByValidEmailVerificationTokenHash(tokenHash);
+    if (!user) {
+      throw new BadRequestException('Invalid or expired email verification token');
+    }
+
+    await this.usersService.markEmailVerified(user.id);
+    return { message: 'Email verified successfully' };
+  }
+
+  /**
+   * Issues and emails a fresh confirmation link without leaking account existence.
+   */
+  async resendVerificationEmail(
+    input: ResendVerificationInput,
+  ): Promise<{ message: string }> {
+    const user = await this.usersService.findByEmail(input.email);
+    if (!user || user.isBlocked || user.emailVerified) {
+      return { message: GENERIC_VERIFICATION_MESSAGE };
+    }
+
+    await this.issueAndSendEmailVerification(user.id, user.email, user.firstName);
+    return { message: GENERIC_VERIFICATION_MESSAGE };
+  }
+
+  /**
+   * Generates a single-use password reset token, saves its hash on `users`,
+   * and emails the reset link without leaking whether the email exists.
    */
   async forgotPassword(input: ForgotPasswordInput): Promise<{ message: string }> {
     const user = await this.usersService.findByEmail(input.email);
@@ -88,40 +123,72 @@ export class AuthService {
     }
 
     const rawToken = randomBytes(32).toString('hex');
-    const tokenHash = this.hashResetToken(rawToken);
+    const tokenHash = this.hashToken(rawToken);
     const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
 
-    await this.passwordResetRepository.createToken(user.id, tokenHash, expiresAt);
+    await this.usersService.setPasswordResetToken(user.id, tokenHash, expiresAt);
 
-    if (process.env.NODE_ENV !== 'production') {
-      const origin = process.env.APP_URL ?? 'http://localhost:5173';
-      this.logger.log(
-        `Password reset link for ${user.email}: ${origin}/reset-password?token=${rawToken}`,
-      );
-    }
+    const resetLink = this.buildFrontendLink('reset-password', rawToken);
+    await this.mailService.sendForgotPasswordEmail(
+      user.email,
+      user.firstName,
+      resetLink,
+    );
 
     return { message: GENERIC_RESET_MESSAGE };
   }
 
   /**
-   * Validates a password reset token, updates the user's password, and invalidates the token.
+   * Validates a password reset token stored on `users`, updates the password,
+   * and clears the reset token columns.
    */
   async resetPassword(input: ResetPasswordInput): Promise<{ message: string }> {
-    const tokenHash = this.hashResetToken(input.token);
-    const record = await this.passwordResetRepository.findValidByHash(tokenHash);
-    if (!record) {
+    const tokenHash = this.hashToken(input.token);
+    const user =
+      await this.usersService.findByValidPasswordResetTokenHash(tokenHash);
+    if (!user) {
       throw new BadRequestException('Invalid or expired password reset token');
     }
 
-    await this.usersService.update(record.userId, {
+    await this.usersService.update(user.id, {
       password: input.newPassword,
     });
-    await this.passwordResetRepository.markUsed(record.id);
+    await this.usersService.clearPasswordResetToken(user.id);
 
     return { message: 'Password updated successfully' };
   }
 
-  private hashResetToken(rawToken: string): string {
+  private async issueAndSendEmailVerification(
+    userId: string,
+    email: string,
+    firstName: string,
+  ): Promise<void> {
+    const rawToken = randomBytes(32).toString('hex');
+    const tokenHash = this.hashToken(rawToken);
+    const expiresAt = new Date(Date.now() + EMAIL_VERIFICATION_TTL_MS);
+
+    await this.usersService.setEmailVerificationToken(
+      userId,
+      tokenHash,
+      expiresAt,
+    );
+
+    const confirmLink = this.buildFrontendLink('confirm-email', rawToken);
+    await this.mailService.sendEmailConfirmationEmail(
+      email,
+      firstName,
+      confirmLink,
+    );
+  }
+
+  private buildFrontendLink(path: string, rawToken: string): string {
+    const origin = this.configService
+      .get<string>('APP_URL', 'http://localhost:5173')
+      .replace(/\/+$/, '');
+    return `${origin}/${path}?token=${encodeURIComponent(rawToken)}`;
+  }
+
+  private hashToken(rawToken: string): string {
     return createHash('sha256').update(rawToken).digest('hex');
   }
 

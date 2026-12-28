@@ -9,11 +9,11 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { vi } from 'vitest';
+import { MailService } from '../../common/mail/mail.service.js';
 import type { UserResponseDto } from '../users/dto/user-response.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
-import { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import { registerSchema } from './schemas/register.schema.js';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -39,6 +39,12 @@ describe('AuthController', () => {
   const mockUsersService = {
     findByEmail: vi.fn(),
     create: vi.fn(),
+    setEmailVerificationToken: vi.fn(),
+  };
+
+  const mockMailService = {
+    sendEmailConfirmationEmail: vi.fn(),
+    sendForgotPasswordEmail: vi.fn(),
   };
 
   const mockJwtService = {
@@ -54,16 +60,15 @@ describe('AuthController', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
+        { provide: MailService, useValue: mockMailService },
+        { provide: JwtService, useValue: mockJwtService },
         {
-          provide: PasswordResetRepository,
+          provide: ConfigService,
           useValue: {
-            createToken: vi.fn(),
-            findValidByHash: vi.fn(),
-            markUsed: vi.fn(),
+            get: vi.fn((_key: string, fallback?: string) => fallback),
+            getOrThrow: vi.fn(),
           },
         },
-        { provide: JwtService, useValue: mockJwtService },
-        { provide: ConfigService, useValue: { getOrThrow: vi.fn() } },
       ],
     }).compile();
 
