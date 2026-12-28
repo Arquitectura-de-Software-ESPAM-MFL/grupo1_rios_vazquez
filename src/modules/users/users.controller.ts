@@ -8,8 +8,16 @@ import {
   Patch,
   Post,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  AVATAR_IMAGE_SIZES,
+  ImageProcessingService,
+  MAX_IMAGE_BYTES,
+} from '../../common/media/image-processing.service.js';
 import {
   type AuthenticatedRequest,
   JwtAuthGuard,
@@ -31,11 +39,47 @@ import { UsersService } from './users.service.js';
 @UseGuards(JwtAuthGuard)
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly imageProcessingService: ImageProcessingService,
+  ) {}
 
   @Get('me')
   getMe(@Req() req: AuthenticatedRequest): Promise<UserResponseDto> {
     return this.usersService.findById(req.user.sub);
+  }
+
+  @Post('me/avatar')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_IMAGE_BYTES },
+    }),
+  )
+  async uploadAvatar(
+    @Req() req: AuthenticatedRequest,
+    @UploadedFile()
+    file: { mimetype: string; size: number; buffer: Buffer } | undefined,
+  ): Promise<{
+    user: UserResponseDto;
+    photoUrl: string;
+    photoThumbnailUrl: string;
+  }> {
+    this.imageProcessingService.validateImageFile(file);
+    const saved = await this.imageProcessingService.processAndSave(file.buffer, {
+      folder: 'avatars',
+      prefix: req.user.sub,
+      sizes: AVATAR_IMAGE_SIZES,
+    });
+
+    const user = await this.usersService.update(req.user.sub, {
+      photoUrl: saved.normalUrl,
+    });
+
+    return {
+      user,
+      photoUrl: saved.normalUrl,
+      photoThumbnailUrl: saved.thumbnailUrl,
+    };
   }
 
   @Get(':id')
