@@ -13,6 +13,7 @@ import type { UserResponseDto } from '../users/dto/user-response.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { PasswordResetRepository } from './repositories/password-reset.repository.js';
 import { registerSchema } from './schemas/register.schema.js';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
@@ -53,6 +54,14 @@ describe('AuthController', () => {
       providers: [
         AuthService,
         { provide: UsersService, useValue: mockUsersService },
+        {
+          provide: PasswordResetRepository,
+          useValue: {
+            createToken: vi.fn(),
+            findValidByHash: vi.fn(),
+            markUsed: vi.fn(),
+          },
+        },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: { getOrThrow: vi.fn() } },
       ],
