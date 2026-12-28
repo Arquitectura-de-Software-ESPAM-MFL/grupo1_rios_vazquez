@@ -4,12 +4,12 @@ export const changePasswordSchema = z
   .object({
     currentPassword: z
       .string()
-      .min(1, 'Current password is required')
-      .max(128, 'Current password must be at most 128 characters'),
+      .min(1, 'La contraseña actual es obligatoria')
+      .max(128, 'La contraseña actual debe tener como máximo 128 caracteres'),
     newPassword: z
       .string()
-      .min(8, 'New password must be at least 8 characters')
-      .max(128, 'New password must be at most 128 characters'),
+      .min(8, 'La nueva contraseña debe tener al menos 8 caracteres')
+      .max(128, 'La nueva contraseña debe tener como máximo 128 caracteres'),
   })
   .strict();
 

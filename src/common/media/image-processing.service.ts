@@ -52,24 +52,24 @@ export class ImageProcessingService {
     file: { mimetype: string; size: number; buffer: Buffer } | undefined,
   ): asserts file is { mimetype: string; size: number; buffer: Buffer } {
     if (!file || !file.buffer || file.buffer.length === 0) {
-      throw new BadRequestException('Image file is required');
+      throw new BadRequestException('El archivo de imagen es obligatorio');
     }
 
     if (file.size > MAX_IMAGE_BYTES || file.buffer.length > MAX_IMAGE_BYTES) {
-      throw new BadRequestException('Image must be 5 MB or smaller');
+      throw new BadRequestException('La imagen debe pesar 5 MB o menos');
     }
 
     if (
       !(ALLOWED_IMAGE_MIME_TYPES as readonly string[]).includes(file.mimetype)
     ) {
       throw new BadRequestException(
-        'Only JPEG, PNG, and WebP images are allowed',
+        'Solo se permiten imágenes JPEG, PNG y WebP',
       );
     }
 
     if (!this.hasValidMagicBytes(file.buffer, file.mimetype)) {
       throw new BadRequestException(
-        'File contents do not match a valid JPEG, PNG, or WebP image',
+        'El contenido del archivo no corresponde a una imagen JPEG, PNG o WebP válida',
       );
     }
   }

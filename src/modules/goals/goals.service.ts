@@ -44,11 +44,11 @@ export class GoalsService {
   ): Promise<JoinGoalResponseDto> {
     const goal = await this.goalsRepository.findByInviteCode(inviteCode);
     if (!goal) {
-      throw new NotFoundException('Goal not found for this invite code');
+      throw new NotFoundException('Meta no encontrada para este código de invitación');
     }
     if (goal.status !== 'open') {
       throw new BadRequestException(
-        `Cannot join a goal with status "${goal.status}"`,
+        `No puedes unirte a una meta con estado "${goal.status}"`,
       );
     }
 
@@ -56,7 +56,7 @@ export class GoalsService {
       goal.userId === userId ||
       (await this.goalsRepository.isMember(goal.id, userId));
     if (alreadyMember) {
-      throw new ConflictException('You are already a member of this goal');
+      throw new ConflictException('Ya eres miembro de esta meta');
     }
 
     const member = await this.goalsRepository.addMember(
@@ -87,13 +87,13 @@ export class GoalsService {
     const existing = await this.getOwnedGoalOrThrow(id, userId);
     if (existing.status === 'closed' || existing.status === 'cancelled') {
       throw new BadRequestException(
-        `Cannot edit a goal with status "${existing.status}"`,
+        `No se puede editar una meta con estado "${existing.status}"`,
       );
     }
 
     const updated = await this.goalsRepository.update(id, input);
     if (!updated) {
-      throw new NotFoundException('Goal not found');
+      throw new NotFoundException('Meta no encontrada');
     }
 
     return this.toResponse(updated);
@@ -102,15 +102,15 @@ export class GoalsService {
   async close(id: string, userId: string): Promise<GoalResponseDto> {
     const existing = await this.getOwnedGoalOrThrow(id, userId);
     if (existing.status === 'closed') {
-      throw new BadRequestException('Goal is already closed');
+      throw new BadRequestException('La meta ya está cerrada');
     }
     if (existing.status === 'cancelled') {
-      throw new BadRequestException('Cannot close a cancelled goal');
+      throw new BadRequestException('No se puede cerrar una meta cancelada');
     }
 
     const closed = await this.goalsRepository.updateStatus(id, 'closed');
     if (!closed) {
-      throw new NotFoundException('Goal not found');
+      throw new NotFoundException('Meta no encontrada');
     }
 
     return this.toResponse(closed);
@@ -122,7 +122,7 @@ export class GoalsService {
   ): Promise<Goal> {
     const goal = await this.goalsRepository.findById(id);
     if (!goal) {
-      throw new NotFoundException('Goal not found');
+      throw new NotFoundException('Meta no encontrada');
     }
     if (goal.userId === userId) {
       return goal;
@@ -130,7 +130,7 @@ export class GoalsService {
 
     const isMember = await this.goalsRepository.isMember(id, userId);
     if (!isMember) {
-      throw new ForbiddenException('You do not have access to this goal');
+      throw new ForbiddenException('No tienes acceso a esta meta');
     }
     return goal;
   }
@@ -138,10 +138,10 @@ export class GoalsService {
   private async getOwnedGoalOrThrow(id: string, userId: string): Promise<Goal> {
     const goal = await this.goalsRepository.findById(id);
     if (!goal) {
-      throw new NotFoundException('Goal not found');
+      throw new NotFoundException('Meta no encontrada');
     }
     if (goal.userId !== userId) {
-      throw new ForbiddenException('You do not have access to this goal');
+      throw new ForbiddenException('No tienes acceso a esta meta');
     }
     return goal;
   }

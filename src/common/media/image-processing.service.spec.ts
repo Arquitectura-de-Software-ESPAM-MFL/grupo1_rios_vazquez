@@ -21,7 +21,7 @@ describe('ImageProcessingService', () => {
         size: 100,
         buffer: Buffer.alloc(100),
       }),
-    ).toThrow('Only JPEG, PNG, and WebP images are allowed');
+    ).toThrow('Solo se permiten imágenes JPEG, PNG y WebP');
 
     expect(() =>
       service.validateImageFile({
@@ -29,7 +29,7 @@ describe('ImageProcessingService', () => {
         size: MAX_IMAGE_BYTES + 1,
         buffer: Buffer.alloc(32),
       }),
-    ).toThrow('5 MB or smaller');
+    ).toThrow('5 MB o menos');
 
     expect(() =>
       service.validateImageFile({
@@ -37,7 +37,7 @@ describe('ImageProcessingService', () => {
         size: 16,
         buffer: Buffer.from('not-a-real-png!!'),
       }),
-    ).toThrow('do not match');
+    ).toThrow('no corresponde');
   });
 
   it('validates real PNG buffers and produces cropped normal and thumbnail WebP variants', async () => {

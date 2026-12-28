@@ -4,8 +4,8 @@ export const joinGoalSchema = z.object({
   inviteCode: z
     .string()
     .trim()
-    .min(6, 'Invite code must be at least 6 characters')
-    .max(32, 'Invite code must be at most 32 characters')
+    .min(6, 'El código de invitación debe tener al menos 6 caracteres')
+    .max(32, 'El código de invitación debe tener como máximo 32 caracteres')
     .transform((value) => value.toLowerCase()),
 });
 

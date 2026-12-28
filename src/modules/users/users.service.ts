@@ -58,7 +58,7 @@ export class UsersService {
   async findById(id: string): Promise<UserResponseDto> {
     const user = await this.usersRepository.findById(id);
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException('Usuario no encontrado');
     }
     return this.toResponse(user);
   }
@@ -72,7 +72,7 @@ export class UsersService {
     const normalizedEmail = this.normalizeEmail(userFields.email);
 
     if (userFields.authProvider === 'local' && password.trim().length === 0) {
-      throw new BadRequestException('Password is required for local accounts');
+      throw new BadRequestException('La contraseña es obligatoria para cuentas locales');
     }
 
     const passwordHash =
@@ -88,7 +88,7 @@ export class UsersService {
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
         throw new ConflictException(
-          'A user with this email or identification number already exists',
+          'Ya existe un usuario con este correo electrónico o número de identificación',
         );
       }
       throw error;
@@ -111,27 +111,27 @@ export class UsersService {
 
     if (password !== undefined) {
       if (password.trim().length === 0) {
-        throw new BadRequestException('Password cannot be empty');
+        throw new BadRequestException('La contraseña no puede estar vacía');
       }
       updateData.passwordHash = this.hashPassword(password);
     }
 
     if (Object.keys(updateData).length === 0) {
       throw new BadRequestException(
-        'At least one field must be provided for update',
+        'Se debe proporcionar al menos un campo para actualizar',
       );
     }
 
     try {
       const updated = await this.usersRepository.update(id, updateData);
       if (!updated) {
-        throw new NotFoundException('User not found');
+        throw new NotFoundException('Usuario no encontrado');
       }
       return this.toResponse(updated);
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
         throw new ConflictException(
-          'A user with this email or identification number already exists',
+          'Ya existe un usuario con este correo electrónico o número de identificación',
         );
       }
       throw error;
@@ -147,26 +147,26 @@ export class UsersService {
   ): Promise<{ message: string }> {
     const user = await this.usersRepository.findById(id);
     if (!user) {
-      throw new NotFoundException('User not found');
+      throw new NotFoundException('Usuario no encontrado');
     }
     if (!user.passwordHash) {
       throw new BadRequestException(
-        'Password change is not available for this account',
+        'El cambio de contraseña no está disponible para esta cuenta',
       );
     }
     if (!this.verifyPassword(input.currentPassword, user.passwordHash)) {
-      throw new UnauthorizedException('Current password is incorrect');
+      throw new UnauthorizedException('La contraseña actual es incorrecta');
     }
     if (input.currentPassword === input.newPassword) {
       throw new BadRequestException(
-        'New password must be different from the current password',
+        'La nueva contraseña debe ser diferente a la contraseña actual',
       );
     }
 
     const passwordHash = this.hashPassword(input.newPassword);
     await this.usersRepository.update(id, { passwordHash });
 
-    return { message: 'Password updated successfully' };
+    return { message: 'Contraseña actualizada correctamente' };
   }
 
   /**

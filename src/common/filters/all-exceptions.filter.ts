@@ -67,7 +67,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     return {
       statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
-      message: 'Internal server error',
+      message: 'Error interno del servidor',
       error: 'Internal Server Error',
       path,
       timestamp,

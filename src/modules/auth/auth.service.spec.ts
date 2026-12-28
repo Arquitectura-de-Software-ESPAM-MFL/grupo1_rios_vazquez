@@ -331,7 +331,7 @@ describe('AuthService', () => {
 
       const res = await authService.verifyEmail({ token: 'c'.repeat(32) });
 
-      expect(res.message).toBe('Email verified successfully');
+      expect(res.message).toBe('Correo electrónico verificado correctamente');
       expect(mockUsersService.markEmailVerified).toHaveBeenCalledWith(USER_ID);
     });
 
@@ -356,7 +356,7 @@ describe('AuthService', () => {
       const res = await authService.resendVerificationEmail({
         email: 'ana@correo.com',
       });
-      expect(res.message).toContain('If an unverified account exists');
+      expect(res.message).toContain('Si existe una cuenta no verificada');
       expect(mockUsersService.setEmailVerificationToken).toHaveBeenCalledTimes(1);
       expect(mockMailService.sendEmailConfirmationEmail).toHaveBeenCalledTimes(1);
     });
@@ -368,7 +368,7 @@ describe('AuthService', () => {
 
       const res = await authService.forgotPassword({ email: 'ghost@correo.com' });
 
-      expect(res.message).toContain('If an account exists');
+      expect(res.message).toContain('Si existe una cuenta con este correo electrónico');
       expect(mockUsersService.setPasswordResetToken).not.toHaveBeenCalled();
       expect(mockMailService.sendForgotPasswordEmail).not.toHaveBeenCalled();
     });
@@ -384,7 +384,7 @@ describe('AuthService', () => {
 
       const res = await authService.forgotPassword({ email: 'ana@correo.com' });
 
-      expect(res.message).toContain('If an account exists');
+      expect(res.message).toContain('Si existe una cuenta con este correo electrónico');
       expect(mockUsersService.setPasswordResetToken).toHaveBeenCalledTimes(1);
       const [userId, hash, expiresAt] = mockUsersService.setPasswordResetToken
         .mock.calls[0] as [string, string, Date];
@@ -421,7 +421,7 @@ describe('AuthService', () => {
         newPassword: 'NewStrongPassword123',
       });
 
-      expect(res.message).toBe('Password updated successfully');
+      expect(res.message).toBe('Contraseña actualizada correctamente');
       expect(mockUsersService.update).toHaveBeenCalledWith(USER_ID, {
         password: 'NewStrongPassword123',
       });

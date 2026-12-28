@@ -5,13 +5,13 @@ import { z } from 'zod';
  * Strictly rejects unknown or server-controlled properties.
  */
 export const createNotificationSchema = z.strictObject({
-  userId: z.uuid('Invalid recipient user ID'),
+  userId: z.uuid('ID de usuario destinatario inválido'),
   type: z.enum(['request', 'invitation', 'confirmation']),
   message: z
     .string()
     .trim()
-    .min(1, 'Message is required')
-    .max(1000, 'Message must be at most 1000 characters'),
+    .min(1, 'El mensaje es obligatorio')
+    .max(1000, 'El mensaje debe tener como máximo 1000 caracteres'),
 });
 
 export type CreateNotificationInput = z.infer<typeof createNotificationSchema>;
