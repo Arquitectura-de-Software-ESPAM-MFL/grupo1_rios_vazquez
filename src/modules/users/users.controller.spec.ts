@@ -14,6 +14,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import type { DataSource } from 'typeorm';
 import { vi } from 'vitest';
+import { ImageProcessingService } from '../../common/media/image-processing.service.js';
 import {
   type AuthenticatedRequest,
   JwtAuthGuard,
@@ -110,6 +111,18 @@ describe('UsersController', () => {
         {
           provide: UsersService,
           useValue: mockUsersService,
+        },
+        {
+          provide: ImageProcessingService,
+          useValue: {
+            validateImageFile: vi.fn(),
+            processAndSave: vi.fn().mockResolvedValue({
+              normalUrl: '/uploads/avatars/user-1.webp',
+              thumbnailUrl: '/uploads/avatars/user-1-thumb.webp',
+              normalPath: '/tmp/user-1.webp',
+              thumbnailPath: '/tmp/user-1-thumb.webp',
+            }),
+          },
         },
       ],
     })
@@ -297,6 +310,13 @@ describe('UsersController HTTP security & validation', () => {
       providers: [
         JwtAuthGuard,
         { provide: UsersService, useValue: mockUsersService },
+        {
+          provide: ImageProcessingService,
+          useValue: {
+            validateImageFile: vi.fn(),
+            processAndSave: vi.fn(),
+          },
+        },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfigService },
       ],
