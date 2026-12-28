@@ -13,11 +13,19 @@ import {
   type AuthenticatedRequest,
   JwtAuthGuard,
 } from './guards/jwt-auth.guard.js';
+import {
+  type ForgotPasswordInput,
+  forgotPasswordSchema,
+} from './schemas/forgot-password.schema.js';
 import { type LoginInput, loginSchema } from './schemas/login.schema.js';
 import {
   type RegisterInput,
   registerSchema,
 } from './schemas/register.schema.js';
+import {
+  type ResetPasswordInput,
+  resetPasswordSchema,
+} from './schemas/reset-password.schema.js';
 
 /**
  * HTTP endpoints for authentication.
@@ -35,6 +43,18 @@ export class AuthController {
   @Post('register')
   register(@Body({ schema: registerSchema }) body: RegisterInput) {
     return this.authService.register(body);
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  forgotPassword(@Body({ schema: forgotPasswordSchema }) body: ForgotPasswordInput) {
+    return this.authService.forgotPassword(body);
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@Body({ schema: resetPasswordSchema }) body: ResetPasswordInput) {
+    return this.authService.resetPassword(body);
   }
 
   @UseGuards(JwtAuthGuard)

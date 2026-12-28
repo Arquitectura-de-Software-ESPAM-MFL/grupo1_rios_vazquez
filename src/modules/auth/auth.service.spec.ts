@@ -1,5 +1,6 @@
 import { randomBytes, scryptSync } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   InternalServerErrorException,
@@ -14,6 +15,7 @@ import type {
 } from '../users/repositories/users.repository.js';
 import { UsersService } from '../users/users.service.js';
 import { AuthService } from './auth.service.js';
+import type { PasswordResetRepository } from './repositories/password-reset.repository.js';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -36,10 +38,17 @@ describe('AuthService', () => {
   const mockUsersService = {
     findByEmail: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
   };
 
   const mockJwtService = {
     signAsync: vi.fn(),
+  };
+
+  const mockPasswordResetRepository = {
+    createToken: vi.fn(),
+    findValidByHash: vi.fn(),
+    markUsed: vi.fn(),
   };
 
   let authService: AuthService;
@@ -49,6 +58,7 @@ describe('AuthService', () => {
     authService = new AuthService(
       mockUsersService as unknown as UsersService,
       mockJwtService as unknown as JwtService,
+      mockPasswordResetRepository as unknown as PasswordResetRepository,
     );
   });
 
@@ -199,6 +209,7 @@ describe('AuthService', () => {
       const integratedAuthService = new AuthService(
         realUsersService,
         mockJwtService as unknown as JwtService,
+        mockPasswordResetRepository as unknown as PasswordResetRepository,
       );
       mockJwtService.signAsync.mockResolvedValue('integration-jwt');
 
@@ -284,6 +295,67 @@ describe('AuthService', () => {
           password: 'StrongPassword123',
         }),
       ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('password reset', () => {
+    it('returns generic message without creating a token when email does not exist', async () => {
+      mockUsersService.findByEmail.mockResolvedValue(null);
+
+      const res = await authService.forgotPassword({ email: 'ghost@correo.com' });
+
+      expect(res.message).toContain('If an account exists');
+      expect(mockPasswordResetRepository.createToken).not.toHaveBeenCalled();
+    });
+
+    it('creates a hashed reset token when user exists and is not blocked', async () => {
+      mockUsersService.findByEmail.mockResolvedValue({
+        id: USER_ID,
+        email: 'ana@correo.com',
+        isBlocked: false,
+      });
+      mockPasswordResetRepository.createToken.mockResolvedValue({ id: 'tok-1' });
+
+      const res = await authService.forgotPassword({ email: 'ana@correo.com' });
+
+      expect(res.message).toContain('If an account exists');
+      expect(mockPasswordResetRepository.createToken).toHaveBeenCalledTimes(1);
+      const [userId, hash, expiresAt] = mockPasswordResetRepository.createToken
+        .mock.calls[0] as [string, string, Date];
+      expect(userId).toBe(USER_ID);
+      expect(hash).toHaveLength(64);
+      expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
+    });
+
+    it('throws BadRequestException when reset token is invalid or expired', async () => {
+      mockPasswordResetRepository.findValidByHash.mockResolvedValue(null);
+
+      await expect(
+        authService.resetPassword({
+          token: 'a'.repeat(32),
+          newPassword: 'NewStrongPassword123',
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('updates password and marks reset token as used when valid', async () => {
+      mockPasswordResetRepository.findValidByHash.mockResolvedValue({
+        id: 'tok-1',
+        userId: USER_ID,
+      });
+      mockUsersService.update.mockResolvedValue({ id: USER_ID });
+      mockPasswordResetRepository.markUsed.mockResolvedValue(undefined);
+
+      const res = await authService.resetPassword({
+        token: 'b'.repeat(32),
+        newPassword: 'NewStrongPassword123',
+      });
+
+      expect(res.message).toBe('Password updated successfully');
+      expect(mockUsersService.update).toHaveBeenCalledWith(USER_ID, {
+        password: 'NewStrongPassword123',
+      });
+      expect(mockPasswordResetRepository.markUsed).toHaveBeenCalledWith('tok-1');
     });
   });
 });
