@@ -3,7 +3,6 @@ import { UsersModule } from "../users/users.module.js";
 import { AuthController } from "./auth.controller.js";
 import { AuthService } from "./auth.service.js";
 import { JwtAuthGuard } from "./guards/jwt-auth.guard.js";
-import { PasswordResetRepository } from "./repositories/password-reset.repository.js";
 import { JwtStrategy } from "./strategies/jwt.strategy.js";
 import { JwtModule } from "@nestjs/jwt";
 import type { StringValue } from 'ms';
@@ -24,7 +23,7 @@ import { ConfigService } from "@nestjs/config";
         }),
     ],
     controllers: [AuthController],
-    providers: [AuthService, JwtAuthGuard, JwtStrategy, PasswordResetRepository],
+    providers: [AuthService, JwtAuthGuard, JwtStrategy],
     exports: [AuthService, JwtAuthGuard, JwtModule]
 })
 

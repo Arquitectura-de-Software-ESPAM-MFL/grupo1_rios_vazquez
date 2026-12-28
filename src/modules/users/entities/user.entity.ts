@@ -16,6 +16,10 @@ export class User {
   role: UserRole;
   authProvider: AuthProvider;
   emailVerified: boolean;
+  emailVerificationTokenHash?: string | null;
+  emailVerificationTokenExpiresAt?: Date | null;
+  passwordResetTokenHash?: string | null;
+  passwordResetTokenExpiresAt?: Date | null;
   isBlocked: boolean;
   createdAt: Date;
   updatedAt: Date;

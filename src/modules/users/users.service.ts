@@ -136,6 +136,60 @@ export class UsersService {
     }
   }
 
+  /**
+   * Stores the hashed email verification token and expiration on the user record.
+   */
+  async setEmailVerificationToken(
+    id: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.usersRepository.setEmailVerificationToken(id, tokenHash, expiresAt);
+  }
+
+  /**
+   * Finds a user by an active, unexpired email verification token hash.
+   */
+  async findByValidEmailVerificationTokenHash(
+    tokenHash: string,
+  ): Promise<User | null> {
+    return this.usersRepository.findByValidEmailVerificationTokenHash(tokenHash);
+  }
+
+  /**
+   * Marks the user's email as verified and clears the verification token fields.
+   */
+  async markEmailVerified(id: string): Promise<void> {
+    await this.usersRepository.markEmailVerified(id);
+  }
+
+  /**
+   * Stores the hashed password reset token and expiration on the user record.
+   */
+  async setPasswordResetToken(
+    id: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ): Promise<void> {
+    await this.usersRepository.setPasswordResetToken(id, tokenHash, expiresAt);
+  }
+
+  /**
+   * Finds a user by an active, unexpired password reset token hash.
+   */
+  async findByValidPasswordResetTokenHash(
+    tokenHash: string,
+  ): Promise<User | null> {
+    return this.usersRepository.findByValidPasswordResetTokenHash(tokenHash);
+  }
+
+  /**
+   * Clears the password reset token fields after a successful password change.
+   */
+  async clearPasswordResetToken(id: string): Promise<void> {
+    await this.usersRepository.clearPasswordResetToken(id);
+  }
+
   private normalizeEmail(email: string): string {
     return email.trim().toLowerCase();
   }
