@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 export const createContributionSchema = z.object({
-  goalId: z.uuid('Goal ID must be a valid UUID'),
-  amount: z.coerce.number().positive('Amount must be greater than 0'),
+  goalId: z.uuid('El ID de la meta debe ser un UUID válido'),
+  amount: z.coerce.number().positive('El monto debe ser mayor a 0'),
   paymentMethod: z.enum(['transfer', 'cash', 'card']).default('transfer'),
 });
 

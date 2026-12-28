@@ -98,11 +98,11 @@ export class UsersController {
   ): Promise<UserResponseDto> {
     if (body.authProvider !== 'local') {
       throw new ForbiddenException(
-        'External OAuth accounts can only be created through a verified authentication flow',
+        'Las cuentas OAuth externas solo pueden crearse mediante un flujo de autenticación verificado',
       );
     }
     if (body.role === 'admin' && req.user.role !== 'admin') {
-      throw new ForbiddenException('Only administrators can create admin users');
+      throw new ForbiddenException('Solo los administradores pueden crear usuarios administradores');
     }
     return this.usersService.create({
       ...body,
@@ -125,7 +125,7 @@ export class UsersController {
     @Body({ schema: updateUserSchema }) body: UpdateUserInput,
   ): Promise<UserResponseDto> {
     if (req.user.sub !== id && req.user.role !== 'admin') {
-      throw new ForbiddenException('You can only update your own profile');
+      throw new ForbiddenException('Solo puedes actualizar tu propio perfil');
     }
     return this.usersService.update(id, body);
   }

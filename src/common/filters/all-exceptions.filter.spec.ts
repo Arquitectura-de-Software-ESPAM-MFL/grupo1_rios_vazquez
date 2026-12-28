@@ -44,7 +44,7 @@ describe('AllExceptionsFilter', () => {
     expect(mockJson).toHaveBeenCalledWith(
       expect.objectContaining({
         statusCode: 500,
-        message: 'Internal server error',
+        message: 'Error interno del servidor',
         error: 'Internal Server Error',
         path: '/api/goals',
       }),

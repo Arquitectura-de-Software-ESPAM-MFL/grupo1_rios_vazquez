@@ -28,9 +28,9 @@ import type { VerifyEmailInput } from './schemas/verify-email.schema.js';
 const EMAIL_VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 const GENERIC_RESET_MESSAGE =
-  'If an account exists for this email, a password reset link has been sent.';
+  'Si existe una cuenta con este correo electrónico, se ha enviado un enlace para restablecer la contraseña.';
 const GENERIC_VERIFICATION_MESSAGE =
-  'If an unverified account exists for this email, a confirmation link has been sent.';
+  'Si existe una cuenta no verificada con este correo electrónico, se ha enviado un enlace de confirmación.';
 
 @Injectable()
 export class AuthService {
@@ -44,10 +44,10 @@ export class AuthService {
   async login(input: LoginInput): Promise<AuthResponseDto> {
     const user = await this.usersService.findByEmail(input.email);
     if (!user?.passwordHash || !this.verifyPassword(input.password, user.passwordHash)) {
-      throw new UnauthorizedException('Invalid email or password');
+      throw new UnauthorizedException('Correo electrónico o contraseña inválidos');
     }
     if (user.isBlocked) {
-      throw new ForbiddenException('User account is blocked');
+      throw new ForbiddenException('La cuenta de usuario está bloqueada');
     }
 
     const accessToken = await this.signAccessToken(user);
@@ -61,7 +61,7 @@ export class AuthService {
   async register(input: RegisterInput): Promise<AuthResponseDto> {
     const existing = await this.usersService.findByEmail(input.email);
     if (existing) {
-      throw new ConflictException('A user with this email already exists');
+      throw new ConflictException('Ya existe un usuario con este correo electrónico');
     }
 
     const user = await this.usersService.create({
@@ -90,11 +90,11 @@ export class AuthService {
     const user =
       await this.usersService.findByValidEmailVerificationTokenHash(tokenHash);
     if (!user) {
-      throw new BadRequestException('Invalid or expired email verification token');
+      throw new BadRequestException('Token de verificación de correo inválido o expirado');
     }
 
     await this.usersService.markEmailVerified(user.id);
-    return { message: 'Email verified successfully' };
+    return { message: 'Correo electrónico verificado correctamente' };
   }
 
   /**
@@ -147,7 +147,7 @@ export class AuthService {
     const user =
       await this.usersService.findByValidPasswordResetTokenHash(tokenHash);
     if (!user) {
-      throw new BadRequestException('Invalid or expired password reset token');
+      throw new BadRequestException('Token de restablecimiento de contraseña inválido o expirado');
     }
 
     await this.usersService.update(user.id, {
@@ -155,7 +155,7 @@ export class AuthService {
     });
     await this.usersService.clearPasswordResetToken(user.id);
 
-    return { message: 'Password updated successfully' };
+    return { message: 'Contraseña actualizada correctamente' };
   }
 
   private async issueAndSendEmailVerification(

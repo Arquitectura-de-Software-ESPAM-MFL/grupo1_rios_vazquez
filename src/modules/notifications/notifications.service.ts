@@ -44,7 +44,7 @@ export class NotificationsService {
     input: CreateNotificationInput,
   ): Promise<NotificationResponseDto> {
     if (!senderId || senderId.trim().length === 0) {
-      throw new BadRequestException('Authenticated sender ID is required');
+      throw new BadRequestException('Se requiere el ID del remitente autenticado');
     }
 
     try {
@@ -52,7 +52,7 @@ export class NotificationsService {
         input.userId,
       );
       if (!recipientExists) {
-        throw new NotFoundException('Recipient user not found');
+        throw new NotFoundException('Usuario destinatario no encontrado');
       }
 
       const created = await this.notificationsRepository.create(input);
@@ -81,7 +81,7 @@ export class NotificationsService {
     try {
       const updated = await this.notificationsRepository.markAsRead(id, userId);
       if (!updated) {
-        throw new NotFoundException('Notification not found');
+        throw new NotFoundException('Notificación no encontrada');
       }
       return this.toResponse(updated);
     } catch (error: unknown) {
@@ -93,10 +93,10 @@ export class NotificationsService {
   private handleDatabaseError(error: unknown): void {
     const code = getPostgresErrorCode(error);
     if (code === FOREIGN_KEY_VIOLATION_CODE) {
-      throw new NotFoundException('Recipient user not found');
+      throw new NotFoundException('Usuario destinatario no encontrado');
     }
     if (code === INVALID_TEXT_REPRESENTATION_CODE) {
-      throw new BadRequestException('Invalid identifier format');
+      throw new BadRequestException('Formato de identificador inválido');
     }
   }
 

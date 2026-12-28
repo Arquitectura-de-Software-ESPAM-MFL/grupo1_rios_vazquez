@@ -42,7 +42,7 @@ export class AdminService {
     isBlocked: boolean,
   ): Promise<UserResponseDto> {
     if (!UUID_REGEX.test(userId)) {
-      throw new BadRequestException('Invalid user ID format');
+      throw new BadRequestException('Formato de ID de usuario inválido');
     }
 
     try {
@@ -51,12 +51,12 @@ export class AdminService {
         isBlocked,
       );
       if (!updated) {
-        throw new NotFoundException('User not found');
+        throw new NotFoundException('Usuario no encontrado');
       }
       return updated;
     } catch (error: unknown) {
       if (getPostgresErrorCode(error) === INVALID_TEXT_REPRESENTATION_CODE) {
-        throw new BadRequestException('Invalid user ID format');
+        throw new BadRequestException('Formato de ID de usuario inválido');
       }
       throw error;
     }

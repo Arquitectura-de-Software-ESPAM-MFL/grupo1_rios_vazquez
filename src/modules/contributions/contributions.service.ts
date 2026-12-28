@@ -30,11 +30,11 @@ export class ContributionsService {
   ): Promise<ContributionResponseDto> {
     const goal = await this.contributionsRepository.findGoalSummary(input.goalId);
     if (!goal) {
-      throw new NotFoundException('Goal not found');
+      throw new NotFoundException('Meta no encontrada');
     }
     if (goal.status !== 'open') {
       throw new BadRequestException(
-        `Cannot contribute to a goal with status "${goal.status}"`,
+        `No se puede aportar a una meta con estado "${goal.status}"`,
       );
     }
 
@@ -45,7 +45,7 @@ export class ContributionsService {
   async listByGoal(goalId: string): Promise<GoalContributionsSummaryDto> {
     const goal = await this.contributionsRepository.findGoalSummary(goalId);
     if (!goal) {
-      throw new NotFoundException('Goal not found');
+      throw new NotFoundException('Meta no encontrada');
     }
 
     const contributions =
@@ -78,11 +78,11 @@ export class ContributionsService {
   ): Promise<ContributionResponseDto> {
     const existing = await this.contributionsRepository.findById(id);
     if (!existing) {
-      throw new NotFoundException('Contribution not found');
+      throw new NotFoundException('Aporte no encontrado');
     }
     if (existing.status !== 'pending') {
       throw new BadRequestException(
-        `Contribution is already "${existing.status}"`,
+        `El aporte ya está en estado "${existing.status}"`,
       );
     }
 
@@ -90,11 +90,11 @@ export class ContributionsService {
       existing.goalId,
     );
     if (!goal) {
-      throw new NotFoundException('Goal not found');
+      throw new NotFoundException('Meta no encontrada');
     }
     if (goal.userId !== userId) {
       throw new ForbiddenException(
-        'Only the goal creator can review contributions',
+        'Solo el creador de la meta puede revisar los aportes',
       );
     }
 
@@ -103,7 +103,7 @@ export class ContributionsService {
       nextStatus,
     );
     if (!updated) {
-      throw new NotFoundException('Contribution not found');
+      throw new NotFoundException('Aporte no encontrado');
     }
     return this.toResponse(updated);
   }

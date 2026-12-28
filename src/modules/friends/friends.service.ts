@@ -23,14 +23,14 @@ export class FriendsService {
     input: CreateFriendRequestInput,
   ): Promise<FriendResponseDto> {
     if (senderId === input.receiverId) {
-      throw new BadRequestException('Cannot send a friend request to yourself');
+      throw new BadRequestException('No puedes enviarte una solicitud de amistad a ti mismo');
     }
 
     const receiverExists = await this.friendsRepository.userExists(
       input.receiverId,
     );
     if (!receiverExists) {
-      throw new NotFoundException('Receiver user not found');
+      throw new NotFoundException('Usuario destinatario no encontrado');
     }
 
     const existing = await this.friendsRepository.findBetweenUsers(
@@ -39,14 +39,14 @@ export class FriendsService {
     );
     if (existing) {
       if (existing.status === 'accepted') {
-        throw new ConflictException('Users are already friends');
+        throw new ConflictException('Los usuarios ya son amigos');
       }
       if (existing.status === 'pending') {
         throw new ConflictException(
-          'A pending friend request already exists between these users',
+          'Ya existe una solicitud de amistad pendiente entre estos usuarios',
         );
       }
-      throw new ConflictException('Friend request was previously rejected');
+      throw new ConflictException('La solicitud de amistad fue rechazada anteriormente');
     }
 
     const created = await this.friendsRepository.createRequest(
@@ -74,22 +74,22 @@ export class FriendsService {
   ): Promise<FriendResponseDto> {
     const existing = await this.friendsRepository.findById(id);
     if (!existing) {
-      throw new NotFoundException('Friend request not found');
+      throw new NotFoundException('Solicitud de amistad no encontrada');
     }
     if (existing.receiverId !== userId) {
       throw new ForbiddenException(
-        'Only the receiver can respond to this friend request',
+        'Solo el destinatario puede responder a esta solicitud de amistad',
       );
     }
     if (existing.status !== 'pending') {
       throw new BadRequestException(
-        `Friend request is already "${existing.status}"`,
+        `La solicitud de amistad ya está en estado "${existing.status}"`,
       );
     }
 
     const updated = await this.friendsRepository.updateStatus(id, input.status);
     if (!updated) {
-      throw new NotFoundException('Friend request not found');
+      throw new NotFoundException('Solicitud de amistad no encontrada');
     }
     return this.toResponse(updated);
   }

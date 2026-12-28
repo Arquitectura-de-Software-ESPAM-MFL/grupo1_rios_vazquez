@@ -71,7 +71,7 @@ describe('UsersService.changePassword', () => {
       newPassword: 'NewPassword456',
     });
 
-    expect(result).toEqual({ message: 'Password updated successfully' });
+    expect(result).toEqual({ message: 'Contraseña actualizada correctamente' });
     expect(mockRepo.update).toHaveBeenCalledTimes(1);
     const [, updatePayload] = mockRepo.update.mock.calls[0] as [
       string,
@@ -191,7 +191,7 @@ describe('PATCH /api/users/me/password', () => {
 
   it('routes PATCH /api/users/me/password to UsersService.changePassword', async () => {
     mockUsersService.changePassword.mockResolvedValue({
-      message: 'Password updated successfully',
+      message: 'Contraseña actualizada correctamente',
     });
 
     const response = await request(app.getHttpServer())
@@ -204,7 +204,7 @@ describe('PATCH /api/users/me/password', () => {
       .expect(200);
 
     expect(response.body).toEqual({
-      message: 'Password updated successfully',
+      message: 'Contraseña actualizada correctamente',
     });
     expect(mockUsersService.changePassword).toHaveBeenCalledWith(USER_ID, {
       currentPassword: 'OldPassword123',

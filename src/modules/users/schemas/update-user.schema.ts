@@ -10,49 +10,49 @@ export const updateUserSchema = z
     firstName: z
       .string()
       .trim()
-      .min(1, 'First name cannot be empty')
-      .max(100, 'First name must be at most 100 characters')
+      .min(1, 'El nombre no puede estar vacío')
+      .max(100, 'El nombre debe tener como máximo 100 caracteres')
       .optional(),
     lastName: z
       .string()
       .trim()
-      .min(1, 'Last name cannot be empty')
-      .max(100, 'Last name must be at most 100 characters')
+      .min(1, 'El apellido no puede estar vacío')
+      .max(100, 'El apellido debe tener como máximo 100 caracteres')
       .optional(),
     identificationNumber: z
       .string()
       .trim()
-      .min(5, 'Identification number must be at least 5 characters')
-      .max(30, 'Identification number must be at most 30 characters')
+      .min(5, 'El número de identificación debe tener al menos 5 caracteres')
+      .max(30, 'El número de identificación debe tener como máximo 30 caracteres')
       .nullable()
       .optional(),
     email: z
       .string()
       .trim()
       .toLowerCase()
-      .max(255, 'Email must be at most 255 characters')
-      .pipe(z.email('Invalid email format'))
+      .max(255, 'El correo electrónico debe tener como máximo 255 caracteres')
+      .pipe(z.email('Formato de correo electrónico inválido'))
       .optional(),
     phone: z
       .string()
       .trim()
-      .min(7, 'Phone must be at least 7 characters')
-      .max(20, 'Phone must be at most 20 characters')
+      .min(7, 'El teléfono debe tener al menos 7 caracteres')
+      .max(20, 'El teléfono debe tener como máximo 20 caracteres')
       .nullable()
       .optional(),
     password: z
       .string()
-      .min(8, 'Password must be at least 8 characters')
-      .max(128, 'Password must be at most 128 characters')
+      .min(8, 'La contraseña debe tener al menos 8 caracteres')
+      .max(128, 'La contraseña debe tener como máximo 128 caracteres')
       .refine(
         (value) => value.trim().length > 0,
-        'Password cannot be empty or whitespace',
+        'La contraseña no puede estar vacía ni contener solo espacios',
       )
       .optional(),
-    photoUrl: z.url('Invalid photo URL').nullable().optional(),
+    photoUrl: z.url('URL de foto inválida').nullable().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
-    message: 'At least one field must be provided for update',
+    message: 'Se debe proporcionar al menos un campo para actualizar',
   });
 
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;

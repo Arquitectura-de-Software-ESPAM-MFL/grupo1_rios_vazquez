@@ -5,7 +5,7 @@ import { z } from 'zod';
  * Strictly rejects unknown or extra properties.
  */
 export const blockUserSchema = z.strictObject({
-  isBlocked: z.boolean({ error: 'isBlocked must be a boolean' }),
+  isBlocked: z.boolean({ error: 'isBlocked debe ser un valor booleano' }),
 });
 
 export type BlockUserInput = z.infer<typeof blockUserSchema>;
