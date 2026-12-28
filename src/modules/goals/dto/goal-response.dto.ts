@@ -6,10 +6,12 @@ export class GoalResponseDto {
   name: string;
   description: string | null;
   imageUrl: string | null;
+  emoji: string | null;
   targetAmount: number;
   currency: GoalCurrency;
   deadline: Date;
   status: GoalStatus;
+  inviteCode: string;
   createdAt: Date;
   updatedAt: Date;
 }

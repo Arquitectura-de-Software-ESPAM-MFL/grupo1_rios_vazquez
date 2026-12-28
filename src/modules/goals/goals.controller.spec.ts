@@ -9,7 +9,9 @@ describe('GoalsController', () => {
   let controller: GoalsController;
   const mockGoalsService = {
     create: vi.fn(),
+    joinByInviteCode: vi.fn(),
     findAllByUser: vi.fn(),
+    findMembers: vi.fn(),
     findOneForUser: vi.fn(),
     update: vi.fn(),
     close: vi.fn(),
@@ -54,12 +56,48 @@ describe('GoalsController', () => {
       deadline: new Date('2027-01-15T00:00:00Z'),
       status: 'open' as const,
     };
-    const expected = { id: 'goal-1', userId: 'user-uuid-1', ...input };
+    const expected = {
+      id: 'goal-1',
+      userId: 'user-uuid-1',
+      inviteCode: 'abc123def456',
+      ...input,
+    };
     mockGoalsService.create.mockResolvedValue(expected);
 
     const result = await controller.create(mockRequest, input);
 
     expect(mockGoalsService.create).toHaveBeenCalledWith('user-uuid-1', input);
+    expect(result).toEqual(expected);
+  });
+
+  it('should join a goal using inviteCode', async () => {
+    const expected = {
+      goal: { id: 'goal-1', inviteCode: 'abc123def456' },
+      member: { id: 'gm-1', goalId: 'goal-1', userId: 'user-uuid-1', role: 'member' },
+    };
+    mockGoalsService.joinByInviteCode.mockResolvedValue(expected);
+
+    const result = await controller.join(mockRequest, {
+      inviteCode: 'abc123def456',
+    });
+
+    expect(mockGoalsService.joinByInviteCode).toHaveBeenCalledWith(
+      'user-uuid-1',
+      'abc123def456',
+    );
+    expect(result).toEqual(expected);
+  });
+
+  it('should list members of a goal', async () => {
+    const expected = [{ id: 'gm-1', userId: 'user-uuid-1', role: 'owner' }];
+    mockGoalsService.findMembers.mockResolvedValue(expected);
+
+    const result = await controller.findMembers('goal-1', mockRequest);
+
+    expect(mockGoalsService.findMembers).toHaveBeenCalledWith(
+      'goal-1',
+      'user-uuid-1',
+    );
     expect(result).toEqual(expected);
   });
 

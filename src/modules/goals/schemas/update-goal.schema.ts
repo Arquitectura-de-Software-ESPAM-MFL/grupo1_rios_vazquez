@@ -5,6 +5,7 @@ export const updateGoalSchema = z
     name: z.string().trim().min(3, 'Name must be at least 3 characters').max(150).optional(),
     description: z.string().trim().max(1000).nullable().optional(),
     imageUrl: z.url('Invalid image URL').nullable().optional(),
+    emoji: z.string().trim().min(1).max(16).nullable().optional(),
     targetAmount: z.coerce
       .number()
       .positive('Target amount must be greater than 0')
