@@ -79,10 +79,9 @@ describe('AuthController', () => {
     expect(controller).toBeDefined();
   });
 
-  it('should register a user and return accessToken and public user', async () => {
+  it('should register a user and return confirmation message and public user without accessToken', async () => {
     mockUsersService.findByEmail.mockResolvedValue(null);
     mockUsersService.create.mockResolvedValue(samplePublicUser);
-    mockJwtService.signAsync.mockResolvedValue('jwt-token');
 
     const result = await controller.register({
       firstName: 'Ana',
@@ -94,9 +93,11 @@ describe('AuthController', () => {
     });
 
     expect(result).toEqual({
-      accessToken: 'jwt-token',
+      message:
+        'Cuenta creada correctamente. Te enviamos un correo electrónico para confirmar tu cuenta.',
       user: samplePublicUser,
     });
+    expect(mockJwtService.signAsync).not.toHaveBeenCalled();
     expect('password' in result.user).toBe(false);
     expect('passwordHash' in result.user).toBe(false);
   });
@@ -142,7 +143,8 @@ describe('AuthController HTTP register & validation', () => {
 
   it('should register a new user on POST /api/auth/register (201)', async () => {
     mockAuthService.register.mockResolvedValue({
-      accessToken: 'signed-jwt',
+      message:
+        'Cuenta creada correctamente. Te enviamos un correo electrónico para confirmar tu cuenta.',
       user: samplePublicUser,
     });
 
@@ -168,10 +170,11 @@ describe('AuthController HTTP register & validation', () => {
     });
 
     const body = response.body as {
-      accessToken: string;
+      message: string;
       user: Record<string, unknown>;
     };
-    expect(body.accessToken).toBe('signed-jwt');
+    expect(body.message).toContain('correo electrónico');
+    expect('accessToken' in body).toBe(false);
     expect(body.user['email']).toBe('ana@correo.com');
     expect(body.user['role']).toBe('user');
     expect('password' in body.user).toBe(false);
@@ -180,7 +183,8 @@ describe('AuthController HTTP register & validation', () => {
 
   it('should accept registration without optional phone', async () => {
     mockAuthService.register.mockResolvedValue({
-      accessToken: 'signed-jwt',
+      message:
+        'Cuenta creada correctamente. Te enviamos un correo electrónico para confirmar tu cuenta.',
       user: samplePublicUser,
     });
 

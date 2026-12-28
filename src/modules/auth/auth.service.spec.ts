@@ -76,7 +76,7 @@ describe('AuthService', () => {
   });
 
   describe('register', () => {
-    it('should register a new user, store verification token hash, send confirmation email, and sign JWT', async () => {
+    it('should register a new user, store verification token hash, send confirmation email, and return message without JWT', async () => {
       const publicUser = {
         id: USER_ID,
         firstName: 'Ana',
@@ -94,7 +94,6 @@ describe('AuthService', () => {
 
       mockUsersService.findByEmail.mockResolvedValue(null);
       mockUsersService.create.mockResolvedValue(publicUser);
-      mockJwtService.signAsync.mockResolvedValue('signed-jwt-token');
 
       const result = await authService.register(sampleRegisterInput);
 
@@ -116,16 +115,13 @@ describe('AuthService', () => {
         'Ana',
         expect.stringContaining('http://localhost:5173/confirm-email?token='),
       );
-      expect(mockJwtService.signAsync).toHaveBeenCalledWith({
-        sub: USER_ID,
-        user: 'Ana',
-        email: 'ana@correo.com',
-        role: 'user',
-      });
+      expect(mockJwtService.signAsync).not.toHaveBeenCalled();
       expect(result).toEqual({
-        accessToken: 'signed-jwt-token',
+        message:
+          'Cuenta creada correctamente. Te enviamos un correo electrónico para confirmar tu cuenta.',
         user: publicUser,
       });
+      expect('accessToken' in result).toBe(false);
       expect('password' in result.user).toBe(false);
       expect('passwordHash' in result.user).toBe(false);
     });
@@ -232,7 +228,8 @@ describe('AuthService', () => {
 
       const registered = await integratedAuthService.register(sampleRegisterInput);
 
-      expect(registered.accessToken).toBe('integration-jwt');
+      expect(registered.message).toContain('correo electrónico');
+      expect('accessToken' in registered).toBe(false);
       expect(registered.user.role).toBe('user');
       expect('password' in registered.user).toBe(false);
       expect('passwordHash' in registered.user).toBe(false);
@@ -240,6 +237,17 @@ describe('AuthService', () => {
       const stored = persistedUser as User | null;
       expect(stored?.passwordHash).toMatch(/^[0-9a-f]{32}:[0-9a-f]{128}$/);
       expect(stored?.passwordHash).not.toContain(sampleRegisterInput.password);
+
+      await expect(
+        integratedAuthService.login({
+          email: sampleRegisterInput.email,
+          password: sampleRegisterInput.password,
+        }),
+      ).rejects.toThrow(ForbiddenException);
+
+      if (stored) {
+        stored.emailVerified = true;
+      }
 
       const loggedIn = await integratedAuthService.login({
         email: sampleRegisterInput.email,
@@ -303,6 +311,23 @@ describe('AuthService', () => {
         id: USER_ID,
         passwordHash: createStoredHash('StrongPassword123'),
         isBlocked: true,
+        emailVerified: true,
+      });
+
+      await expect(
+        authService.login({
+          email: 'ana@correo.com',
+          password: 'StrongPassword123',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should throw ForbiddenException for unverified email', async () => {
+      mockUsersService.findByEmail.mockResolvedValue({
+        id: USER_ID,
+        passwordHash: createStoredHash('StrongPassword123'),
+        isBlocked: false,
+        emailVerified: false,
       });
 
       await expect(

@@ -49,6 +49,11 @@ export class AuthService {
     if (user.isBlocked) {
       throw new ForbiddenException('La cuenta de usuario está bloqueada');
     }
+    if (!user.emailVerified) {
+      throw new ForbiddenException(
+        'Debes confirmar tu correo electrónico antes de iniciar sesión',
+      );
+    }
 
     const accessToken = await this.signAccessToken(user);
     return { accessToken, user: this.toUserResponse(user) };
@@ -58,7 +63,9 @@ export class AuthService {
    * Registers a new local user account with role `user`, stores an email
    * verification token hash on the user record, and sends the confirmation email.
    */
-  async register(input: RegisterInput): Promise<AuthResponseDto> {
+  async register(
+    input: RegisterInput,
+  ): Promise<{ message: string; user: UserResponseDto }> {
     const existing = await this.usersService.findByEmail(input.email);
     if (existing) {
       throw new ConflictException('Ya existe un usuario con este correo electrónico');
@@ -78,8 +85,11 @@ export class AuthService {
 
     await this.issueAndSendEmailVerification(user.id, user.email, user.firstName);
 
-    const accessToken = await this.signAccessToken(user);
-    return { accessToken, user };
+    return {
+      message:
+        'Cuenta creada correctamente. Te enviamos un correo electrónico para confirmar tu cuenta.',
+      user,
+    };
   }
 
   /**
