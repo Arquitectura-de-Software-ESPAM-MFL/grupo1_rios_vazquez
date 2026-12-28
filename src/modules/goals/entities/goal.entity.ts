@@ -11,6 +11,7 @@ export class Goal {
   currency: GoalCurrency;
   deadline: Date;
   status: GoalStatus;
+  inviteCode: string;
   createdAt: Date;
   updatedAt: Date;
 }

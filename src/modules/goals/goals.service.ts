@@ -1,17 +1,23 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type {
+  GoalMemberResponseDto,
+  JoinGoalResponseDto,
+} from './dto/goal-member-response.dto.js';
 import type { GoalResponseDto } from './dto/goal-response.dto.js';
+import type { GoalMember } from './entities/goal-member.entity.js';
 import type { Goal } from './entities/goal.entity.js';
 import { GoalsRepository } from './repositories/goals.repository.js';
 import type { CreateGoalInput } from './schemas/create-goal.schema.js';
 import type { UpdateGoalInput } from './schemas/update-goal.schema.js';
 
 /**
- * Business logic layer for managing savings goals ("vacas").
+ * Business logic layer for managing savings goals ("vacas") and memberships.
  */
 @Injectable()
 export class GoalsService {
@@ -28,8 +34,49 @@ export class GoalsService {
   }
 
   async findOneForUser(id: string, userId: string): Promise<GoalResponseDto> {
-    const goal = await this.getOwnedGoalOrThrow(id, userId);
+    const goal = await this.getAccessibleGoalOrThrow(id, userId);
     return this.toResponse(goal);
+  }
+
+  async joinByInviteCode(
+    userId: string,
+    inviteCode: string,
+  ): Promise<JoinGoalResponseDto> {
+    const goal = await this.goalsRepository.findByInviteCode(inviteCode);
+    if (!goal) {
+      throw new NotFoundException('Goal not found for this invite code');
+    }
+    if (goal.status !== 'open') {
+      throw new BadRequestException(
+        `Cannot join a goal with status "${goal.status}"`,
+      );
+    }
+
+    const alreadyMember =
+      goal.userId === userId ||
+      (await this.goalsRepository.isMember(goal.id, userId));
+    if (alreadyMember) {
+      throw new ConflictException('You are already a member of this goal');
+    }
+
+    const member = await this.goalsRepository.addMember(
+      goal.id,
+      userId,
+      'member',
+    );
+    return {
+      goal: this.toResponse(goal),
+      member: this.toMemberResponse(member),
+    };
+  }
+
+  async findMembers(
+    goalId: string,
+    userId: string,
+  ): Promise<GoalMemberResponseDto[]> {
+    await this.getAccessibleGoalOrThrow(goalId, userId);
+    const members = await this.goalsRepository.findMembersByGoalId(goalId);
+    return members.map((member) => this.toMemberResponse(member));
   }
 
   async update(
@@ -69,6 +116,25 @@ export class GoalsService {
     return this.toResponse(closed);
   }
 
+  private async getAccessibleGoalOrThrow(
+    id: string,
+    userId: string,
+  ): Promise<Goal> {
+    const goal = await this.goalsRepository.findById(id);
+    if (!goal) {
+      throw new NotFoundException('Goal not found');
+    }
+    if (goal.userId === userId) {
+      return goal;
+    }
+
+    const isMember = await this.goalsRepository.isMember(id, userId);
+    if (!isMember) {
+      throw new ForbiddenException('You do not have access to this goal');
+    }
+    return goal;
+  }
+
   private async getOwnedGoalOrThrow(id: string, userId: string): Promise<Goal> {
     const goal = await this.goalsRepository.findById(id);
     if (!goal) {
@@ -91,8 +157,25 @@ export class GoalsService {
       currency: goal.currency,
       deadline: goal.deadline,
       status: goal.status,
+      inviteCode: goal.inviteCode,
       createdAt: goal.createdAt,
       updatedAt: goal.updatedAt,
+    };
+  }
+
+  private toMemberResponse(member: GoalMember): GoalMemberResponseDto {
+    return {
+      id: member.id,
+      goalId: member.goalId,
+      userId: member.userId,
+      role: member.role,
+      joinedAt: member.joinedAt,
+      ...(member.firstName !== undefined
+        ? { firstName: member.firstName }
+        : {}),
+      ...(member.lastName !== undefined ? { lastName: member.lastName } : {}),
+      ...(member.email !== undefined ? { email: member.email } : {}),
+      ...(member.photoUrl !== undefined ? { photoUrl: member.photoUrl } : {}),
     };
   }
 }

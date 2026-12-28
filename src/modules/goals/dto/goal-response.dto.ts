@@ -10,6 +10,7 @@ export class GoalResponseDto {
   currency: GoalCurrency;
   deadline: Date;
   status: GoalStatus;
+  inviteCode: string;
   createdAt: Date;
   updatedAt: Date;
 }

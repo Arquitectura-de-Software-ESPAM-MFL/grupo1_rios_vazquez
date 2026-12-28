@@ -19,12 +19,16 @@ import {
   createGoalSchema,
 } from './schemas/create-goal.schema.js';
 import {
+  type JoinGoalInput,
+  joinGoalSchema,
+} from './schemas/join-goal.schema.js';
+import {
   type UpdateGoalInput,
   updateGoalSchema,
 } from './schemas/update-goal.schema.js';
 
 /**
- * HTTP endpoints for managing savings goals ("vacas").
+ * HTTP endpoints for managing savings goals ("vacas") and memberships.
  */
 @UseGuards(JwtAuthGuard)
 @Controller('goals')
@@ -39,9 +43,25 @@ export class GoalsController {
     return this.goalsService.create(req.user.sub, body);
   }
 
+  @Post('join')
+  join(
+    @Req() req: AuthenticatedRequest,
+    @Body({ schema: joinGoalSchema }) body: JoinGoalInput,
+  ) {
+    return this.goalsService.joinByInviteCode(req.user.sub, body.inviteCode);
+  }
+
   @Get()
   findAll(@Req() req: AuthenticatedRequest) {
     return this.goalsService.findAllByUser(req.user.sub);
+  }
+
+  @Get(':id/members')
+  findMembers(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() req: AuthenticatedRequest,
+  ) {
+    return this.goalsService.findMembers(id, req.user.sub);
   }
 
   @Get(':id')
