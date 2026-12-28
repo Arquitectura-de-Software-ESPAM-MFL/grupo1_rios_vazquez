@@ -24,6 +24,10 @@ import {
 } from '../auth/guards/jwt-auth.guard.js';
 import type { UserResponseDto } from './dto/user-response.dto.js';
 import {
+  type ChangePasswordInput,
+  changePasswordSchema,
+} from './schemas/change-password.schema.js';
+import {
   type CreateUserInput,
   createUserSchema,
 } from './schemas/create-user.schema.js';
@@ -104,6 +108,14 @@ export class UsersController {
       ...body,
       authProvider: 'local',
     });
+  }
+
+  @Patch('me/password')
+  changePassword(
+    @Req() req: AuthenticatedRequest,
+    @Body({ schema: changePasswordSchema }) body: ChangePasswordInput,
+  ): Promise<{ message: string }> {
+    return this.usersService.changePassword(req.user.sub, body);
   }
 
   @Patch(':id')
