@@ -30,6 +30,7 @@ describe('GoalsService', () => {
     name: 'Viaje a la playa',
     description: 'Vacaciones',
     imageUrl: null,
+    emoji: null,
     targetAmount: 500,
     currency: 'USD',
     deadline: new Date('2027-06-01T00:00:00Z'),

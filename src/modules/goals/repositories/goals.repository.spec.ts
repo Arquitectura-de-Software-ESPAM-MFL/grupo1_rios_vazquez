@@ -16,6 +16,7 @@ describe('GoalsRepository', () => {
     name: 'Regalo actualizado',
     description: null,
     image_url: null,
+    emoji: '✈️',
     target_amount: '200.00',
     currency: 'USD' as const,
     deadline: new Date('2027-02-01T00:00:00Z'),
@@ -47,6 +48,7 @@ describe('GoalsRepository', () => {
 
     const created = await repository.create('user-1', {
       name: 'Viaje',
+      emoji: '✈️',
       targetAmount: 500,
       currency: 'USD',
       deadline: new Date('2027-06-01T00:00:00Z'),
@@ -57,9 +59,11 @@ describe('GoalsRepository', () => {
     const [sql, params] = mockQuery.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('INSERT INTO "goal_members"');
     expect(sql).toContain("'owner'::\"goal_member_role\"");
-    expect(typeof params[8]).toBe('string');
-    expect((params[8] as string).length).toBe(12);
+    expect(params[4]).toBe('✈️');
+    expect(typeof params[9]).toBe('string');
+    expect((params[9] as string).length).toBe(12);
     expect(created.inviteCode).toBe('abc123def456');
+    expect(created.emoji).toBe('✈️');
   });
 
   it('should find goals by user id including memberships', async () => {

@@ -28,6 +28,7 @@ describe('Goals members & inviteCode (integration)', () => {
     name: 'Asado de fin de año',
     description: 'Para el equipo',
     imageUrl: null,
+    emoji: null,
     targetAmount: 300,
     currency: 'USD',
     deadline: new Date('2027-06-01T00:00:00Z'),

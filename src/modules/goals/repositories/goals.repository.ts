@@ -15,6 +15,7 @@ interface GoalRow {
   name: string;
   description: string | null;
   image_url: string | null;
+  emoji: string | null;
   target_amount: string;
   currency: GoalCurrency;
   deadline: Date;
@@ -54,13 +55,14 @@ export class GoalsRepository {
           "name",
           "description",
           "image_url",
+          "emoji",
           "target_amount",
           "currency",
           "deadline",
           "status",
           "invite_code"
         )
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
         RETURNING *
       ),
       inserted_owner AS (
@@ -75,6 +77,7 @@ export class GoalsRepository {
         input.name,
         input.description ?? null,
         input.imageUrl ?? null,
+        input.emoji ?? null,
         input.targetAmount,
         input.currency,
         input.deadline,
@@ -194,6 +197,7 @@ export class GoalsRepository {
       ['name', 'name'],
       ['description', 'description'],
       ['imageUrl', 'image_url'],
+      ['emoji', 'emoji'],
       ['targetAmount', 'target_amount'],
       ['currency', 'currency'],
       ['deadline', 'deadline'],
@@ -259,6 +263,7 @@ export class GoalsRepository {
       name: row.name,
       description: row.description,
       imageUrl: row.image_url,
+      emoji: row.emoji,
       targetAmount: Number(row.target_amount),
       currency: row.currency,
       deadline: row.deadline,

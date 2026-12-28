@@ -153,6 +153,7 @@ export class GoalsService {
       name: goal.name,
       description: goal.description,
       imageUrl: goal.imageUrl,
+      emoji: goal.emoji,
       targetAmount: goal.targetAmount,
       currency: goal.currency,
       deadline: goal.deadline,
